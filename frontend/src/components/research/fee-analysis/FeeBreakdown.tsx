@@ -15,7 +15,7 @@ export function FeeBreakdown({ totals, caption }: { totals: AssetTotal[]; captio
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div tabIndex={0} role="region" aria-label={caption} className="overflow-x-auto">
       <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>

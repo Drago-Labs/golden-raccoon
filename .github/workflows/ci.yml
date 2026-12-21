@@ -188,6 +188,10 @@ jobs:
   e2e-journey:
     name: E2E journey tests
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium-desktop, chromium-mobile]
     env:
       CI: "true"
       APP_MODE: test
@@ -214,14 +218,20 @@ jobs:
         working-directory: frontend
 
       - name: Run E2E journey suite
+        if: matrix.project == 'chromium-desktop'
         run: npm run test:e2e -- --project=chromium-desktop
+        working-directory: frontend
+
+      - name: Run mobile insights smoke suite
+        if: matrix.project == 'chromium-mobile'
+        run: npm run test:e2e -- e2e/specs/insights-smoke.spec.ts --project=chromium-mobile
         working-directory: frontend
 
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: |
             frontend/playwright-report/
             frontend/test-results/

@@ -1,4 +1,4 @@
-import { Server } from "@stellar/stellar-sdk";
+import { Horizon } from "@stellar/stellar-sdk";
 import { CLAWBACK_HISTORY_LIMITS } from "./limits";
 import type { AssetIdentity } from "./assetIdentity";
 
@@ -20,11 +20,11 @@ export type Operation = {
 };
 
 export type OperationDeps = {
-  fetchOperations: (server: Server, issuer: string) => Promise<Operation[]>;
+  fetchOperations: (server: Horizon.Server, issuer: string) => Promise<Operation[]>;
 };
 
 const productionOperations: OperationDeps = {
-  fetchOperations: async (server: Server, issuer: string) => {
+  fetchOperations: async (server: Horizon.Server, issuer: string) => {
     const operations: Operation[] = [];
     let page = await server.operations().forAccount(issuer).limit(200).call();
     
@@ -47,6 +47,6 @@ export async function readOperations(
     ? "https://horizon-testnet.stellar.org"
     : "https://horizon.stellar.org";
   
-  const server = new Server(horizonUrl);
+  const server = new Horizon.Server(horizonUrl);
   return deps.fetchOperations(server, asset.issuer);
 }
