@@ -14,6 +14,7 @@ import { WalletConnectButton } from "@/components/WalletConnectButton";
 import { StellarRiskPublishButton } from "@/components/StellarRiskPublishButton";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
 import { RiskSnapshotActions } from "@/components/RiskSnapshotActions";
+import { TokenEvidenceExport } from "@/components/TokenEvidenceExport";
 import { captureOfflineScan } from "@/lib/offlineStore";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 
@@ -546,6 +547,7 @@ export function TokenScanClient({ initialQuery = "MEME" }: { initialQuery?: stri
                 report={report ?? scan}
               />
               <RiskSnapshotActions source={scan} />
+              <TokenEvidenceExport scan={scan} />
               {normalizedInput ? (
                 <details className="mt-4 text-xs text-white/58">
                   <summary className="cursor-pointer text-white/42">Token details</summary>

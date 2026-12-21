@@ -6,6 +6,7 @@ export const APP_SHELL_URLS = [
   "/scan",
   "/strategy",
   "/offline",
+  "/evidence/import",
   "/manifest.webmanifest",
   "/brand/logo.png",
   "/icons/icon-192.png",
@@ -36,6 +37,6 @@ export async function shellNavigation(request: Request) {
     return response;
   } catch {
     const cache = await caches.open(CACHE_VERSION);
-    return (await cache.match("/offline")) ?? Response.error();
+    return (await cache.match(request)) ?? (await cache.match("/offline")) ?? Response.error();
   }
 }
