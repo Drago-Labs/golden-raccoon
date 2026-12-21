@@ -1,3 +1,5 @@
+import { defineResearchError, type ResearchState } from "../_kit";
+
 export type ErrorCode =
   | "invalid_request"
   | "invalid_contract"
@@ -6,17 +8,9 @@ export type ErrorCode =
   | "timeout"
   | "provider_unavailable";
 
-export type ReportState = "complete" | "partial" | "unavailable";
+export type ReportState = ResearchState;
 
 export type ComparisonStatus = "agreement" | "conflict" | "absent";
 
-export class WasmSourceMetaError extends Error {
-  constructor(
-    public readonly code: ErrorCode,
-    message: string,
-    public readonly details?: unknown,
-  ) {
-    super(message);
-    this.name = "WasmSourceMetaError";
-  }
-}
+export const WasmSourceMetaError = defineResearchError<ErrorCode>("WasmSourceMetaError");
+export type WasmSourceMetaError = InstanceType<typeof WasmSourceMetaError>;

@@ -1,3 +1,4 @@
+import { clampList } from "../_kit";
 import type { ParsedPoolEvent } from "./eventLayouts";
 import { POOL_HISTORY_LIMITS } from "./limits";
 import { impliedPrice, priceMoveBps } from "./priceSeries";
@@ -59,11 +60,10 @@ export function rankLargeTrades(
     priorB = after.reserveB;
   }
 
-  return candidates
-    .sort((left, right) => {
-      if (right.moveAbs !== left.moveAbs) return right.moveAbs > left.moveAbs ? 1 : -1;
-      return left.ledger - right.ledger;
-    })
-    .slice(0, limit)
-    .map(({ moveAbs: _move, ...trade }) => trade);
+  const ranked = candidates.sort((left, right) => {
+    if (right.moveAbs !== left.moveAbs) return right.moveAbs > left.moveAbs ? 1 : -1;
+    return left.ledger - right.ledger;
+  });
+
+  return clampList(ranked, limit).kept.map(({ moveAbs: _move, ...trade }) => trade);
 }

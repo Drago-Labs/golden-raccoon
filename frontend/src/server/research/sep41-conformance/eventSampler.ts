@@ -1,3 +1,4 @@
+import { nextEventCursor } from "../_kit";
 import { SEP41_CONFORMANCE_LIMITS } from "./limits";
 import type { SampledEvent } from "./schema";
 
@@ -91,6 +92,7 @@ async function fetchJson(url: string, body: unknown): Promise<unknown> {
 
 /**
  * Default event sampler via Soroban RPC `getEvents`. Tests inject recorded pages.
+ * Walks pages with shared event-cursor helpers until the sample cap is reached.
  */
 export function createHttpEventSampler(): EventSampler {
   return {
@@ -98,25 +100,47 @@ export function createHttpEventSampler(): EventSampler {
       const config = NETWORKS[network];
       if (!config) return [];
 
-      const payload = await fetchJson(config.rpcUrl, {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "getEvents",
-        params: {
-          startLedger: 0,
-          filters: [{ type: "contract", contractIds: [contractId] }],
-          pagination: { limit: SEP41_CONFORMANCE_LIMITS.maxEventSamples },
-        },
-      });
-
-      if (!payload || typeof payload !== "object") return [];
-      const result = (payload as { result?: { events?: unknown[] } }).result;
-      const events = Array.isArray(result?.events) ? result.events : [];
       const samples: SampledEvent[] = [];
-      for (let index = 0; index < events.length && samples.length < SEP41_CONFORMANCE_LIMITS.maxEventSamples; index += 1) {
-        const normalized = normalizeSampledEvent(events[index], index);
-        if (normalized) samples.push(normalized);
+      const seen = new Set<string>();
+      let cursor: string | null = null;
+      let page = 0;
+
+      while (samples.length < SEP41_CONFORMANCE_LIMITS.maxEventSamples && page < 10) {
+        page += 1;
+        const pagination: { limit: number; cursor?: string } = {
+          limit: SEP41_CONFORMANCE_LIMITS.maxEventSamples - samples.length,
+        };
+        if (cursor) pagination.cursor = cursor;
+
+        const payload = await fetchJson(config.rpcUrl, {
+          jsonrpc: "2.0",
+          id: page,
+          method: "getEvents",
+          params: {
+            startLedger: cursor ? undefined : 0,
+            filters: [{ type: "contract", contractIds: [contractId] }],
+            pagination,
+          },
+        });
+
+        if (!payload || typeof payload !== "object") break;
+        const result = (payload as { result?: { events?: unknown[] } }).result;
+        const events = Array.isArray(result?.events) ? result.events : [];
+        if (events.length === 0) break;
+
+        const pageSamples: SampledEvent[] = [];
+        for (let index = 0; index < events.length; index += 1) {
+          if (samples.length + pageSamples.length >= SEP41_CONFORMANCE_LIMITS.maxEventSamples) break;
+          const normalized = normalizeSampledEvent(events[index], samples.length + index);
+          if (normalized) pageSamples.push(normalized);
+        }
+        samples.push(...pageSamples);
+
+        const advance = nextEventCursor(pageSamples, seen);
+        if (!advance.cursor || advance.duplicate) break;
+        cursor = advance.cursor;
       }
+
       return samples;
     },
   };

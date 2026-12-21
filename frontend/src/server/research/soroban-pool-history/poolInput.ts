@@ -1,4 +1,4 @@
-import { StrKey } from "@stellar/stellar-sdk";
+import { isValidContractId } from "../_kit";
 import { PoolHistoryError } from "./errors";
 import type { PoolHistoryRequest, StellarNetwork } from "./schema";
 
@@ -12,7 +12,7 @@ export type ValidatedPoolInput = {
 /** Normalize and validate a pool contract id plus ledger window. */
 export function validatePoolInput(input: PoolHistoryRequest): ValidatedPoolInput {
   const poolId = input.poolId.trim().toUpperCase();
-  if (!StrKey.isValidContract(poolId)) {
+  if (!isValidContractId(poolId)) {
     throw new PoolHistoryError("invalid_request", "Expected a Soroban pool contract id.");
   }
   if (input.toLedger < input.fromLedger) {

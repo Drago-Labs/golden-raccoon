@@ -1,4 +1,4 @@
-import { StrKey } from "@stellar/stellar-sdk";
+import { isValidContractId } from "../_kit";
 import { InvocationProfileError } from "./errors";
 import { INVOCATION_PROFILE_LIMITS } from "./limits";
 import { invocationProfileRequestSchema, type InvocationProfileRequest } from "./schema";
@@ -21,7 +21,7 @@ export function parseContractInput(body: unknown): ValidatedContractInput {
   }
 
   const contractId = parsed.data.contractId.trim();
-  if (!StrKey.isValidContract(contractId)) {
+  if (!isValidContractId(contractId)) {
     throw new InvocationProfileError("invalid_contract", "Expected a valid Soroban contract id (C…)");
   }
 

@@ -1,3 +1,4 @@
+import { clampList } from "../_kit";
 import { WASM_SOURCE_META_LIMITS } from "./limits";
 import type { DeclaredSource } from "./schema";
 
@@ -16,7 +17,7 @@ export function resolveSourceReferences(
   contractId: string,
   declaredSources: DeclaredSource[] | undefined,
 ): PublishedReference[] {
-  const fromRequest = (declaredSources ?? []).slice(0, WASM_SOURCE_META_LIMITS.maxDeclaredSources);
+  const fromRequest = clampList(declaredSources ?? [], WASM_SOURCE_META_LIMITS.maxDeclaredSources).kept;
   if (fromRequest.length > 0) {
     return fromRequest.map((entry) => ({
       field: entry.field,

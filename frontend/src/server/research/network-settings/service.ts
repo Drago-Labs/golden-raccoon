@@ -3,6 +3,7 @@
  * The RPC reader is injected so tests never open a socket.
  */
 
+import { clampList } from "../_kit";
 import { buildCoverage } from "./coverage";
 import { NetworkSettingsError, type SettingsReadState } from "./errors";
 import { NETWORK_SETTINGS_LIMITS, pageWindow } from "./limits";
@@ -85,7 +86,10 @@ export async function inspectNetworkSettings(
     throw new NetworkSettingsError("network_mismatch", "The reader returned a different network.");
   }
 
-  const decoded = decodeConfigSettings(current.entries.map((entry) => entry.xdr)).slice(0, NETWORK_SETTINGS_LIMITS.maxSettings);
+  const decoded = clampList(
+    decodeConfigSettings(current.entries.map((entry) => entry.xdr)),
+    NETWORK_SETTINGS_LIMITS.maxSettings,
+  ).kept;
   const unknown = new Set(decoded.filter((setting) => !setting.known).map((setting) => setting.settingId)).size;
   const returnedIds = new Set(decoded.map((setting) => setting.settingId));
   const window = pageWindow(decoded.length, parsed.data.page ?? 1);

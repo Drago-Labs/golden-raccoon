@@ -1,3 +1,4 @@
+import { clampList } from "../_kit";
 import type { RawPoolEvent } from "./eventLayouts";
 import { POOL_HISTORY_LIMITS } from "./limits";
 import type { StellarNetwork } from "./schema";
@@ -56,9 +57,10 @@ export async function readPoolEvents(
       truncated?: boolean;
     };
 
-    const events = (body.events ?? [])
-      .filter((event) => event.ledger >= fromLedger && event.ledger <= toLedger)
-      .slice(0, limits.maxEvents);
+    const inWindow = (body.events ?? []).filter(
+      (event) => event.ledger >= fromLedger && event.ledger <= toLedger,
+    );
+    const { kept: events, omitted } = clampList(inWindow, limits.maxEvents);
 
     return {
       status: "ok",
@@ -68,7 +70,7 @@ export async function readPoolEvents(
         openingReserveB: BigInt(body.openingReserveB ?? "0"),
         storageReserveA: body.storageReserveA == null ? null : BigInt(body.storageReserveA),
         storageReserveB: body.storageReserveB == null ? null : BigInt(body.storageReserveB),
-        truncated: Boolean(body.truncated) || (body.events?.length ?? 0) > limits.maxEvents,
+        truncated: Boolean(body.truncated) || omitted > 0,
         oldestLedger: events.length === 0 ? null : Math.min(...events.map((event) => event.ledger)),
       },
     };

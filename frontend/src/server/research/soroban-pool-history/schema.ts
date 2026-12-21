@@ -1,5 +1,5 @@
-import { StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
+import { isValidContractId } from "../_kit";
 import type { PoolHistoryState } from "./errors";
 import { POOL_HISTORY_LIMITS } from "./limits";
 
@@ -12,7 +12,7 @@ export const poolHistoryRequestSchema = z
     poolId: z
       .string()
       .trim()
-      .refine((value) => StrKey.isValidContract(value), "Expected a Soroban pool contract id"),
+      .refine(isValidContractId, "Expected a Soroban pool contract id"),
     network: z.enum(["stellar-testnet", "stellar-pubnet"]),
     fromLedger: z.coerce.number().int().min(1),
     toLedger: z.coerce.number().int().min(1),
