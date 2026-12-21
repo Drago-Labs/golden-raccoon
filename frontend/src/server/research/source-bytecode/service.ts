@@ -1,14 +1,11 @@
+import { defineResearchError } from "../_kit";
+
 export type MatchStatus = "full" | "partial" | "mismatch" | "unverified" | "unavailable";
 
-export class SourceBytecodeError extends Error {
-  readonly code: string;
+export type SourceBytecodeErrorCode = string;
 
-  constructor(code: string, message: string) {
-    super(message);
-    this.name = "SourceBytecodeError";
-    this.code = code;
-  }
-}
+export const SourceBytecodeError = defineResearchError<SourceBytecodeErrorCode>("SourceBytecodeError");
+export type SourceBytecodeError = InstanceType<typeof SourceBytecodeError>;
 
 export type ImmutableRef = { start: number; length: number };
 

@@ -1,12 +1,9 @@
-export class SafeInspectorError extends Error {
-  readonly code: string;
+import { defineResearchError } from "../_kit";
 
-  constructor(code: string, message: string) {
-    super(message);
-    this.name = "SafeInspectorError";
-    this.code = code;
-  }
-}
+export type SafeInspectorErrorCode = "invalid_address" | string;
+
+export const SafeInspectorError = defineResearchError<SafeInspectorErrorCode>("SafeInspectorError");
+export type SafeInspectorError = InstanceType<typeof SafeInspectorError>;
 
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const KNOWN_SINGLETONS: Record<string, string> = {

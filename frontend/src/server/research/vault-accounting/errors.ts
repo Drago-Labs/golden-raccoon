@@ -4,21 +4,16 @@
  * failure (not just the RPC layer) shares one vocabulary.
  */
 
+import { defineEvmFeatureError, type ResearchState } from "../_kit";
+
 export type VaultAccountingErrorKind =
   | "invalid_request"
   | "unsupported_network"
   | "provider_unavailable"
   | "rate_limited";
 
-export class VaultAccountingError extends Error {
-  constructor(
-    message: string,
-    readonly kind: VaultAccountingErrorKind,
-    readonly retryable: boolean,
-  ) {
-    super(message);
-  }
-}
+export const VaultAccountingError = defineEvmFeatureError<VaultAccountingErrorKind>("VaultAccountingError");
+export type VaultAccountingError = InstanceType<typeof VaultAccountingError>;
 
 /**
  * - `complete`: every read this request asked for succeeded.
@@ -26,4 +21,4 @@ export class VaultAccountingError extends Error {
  *   non-conforming, or a sample window was truncated.
  * - `unavailable`: the provider could not be reached at all.
  */
-export type VaultAccountingState = "complete" | "partial" | "unavailable";
+export type VaultAccountingState = ResearchState;

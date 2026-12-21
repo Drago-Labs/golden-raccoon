@@ -30,3 +30,25 @@ export {
   type CursorAdvance,
   type PageCursorResolution,
 } from "./pagination";
+
+export {
+  toHexQuantity,
+  encodeAddressArg,
+  encodeUint256Arg,
+  decodeAddress,
+  decodeUint,
+} from "./evmAbi";
+
+export {
+  EvmRpcError,
+  defineEvmRpcError,
+  createJsonRpcRequester,
+  ethCallOrNull,
+  ethBlockNumber,
+  ethBlockHash,
+  EvmFeatureError,
+  defineEvmFeatureError,
+  type EvmRpcErrorKind,
+  type EvmRpcErrorConstructor,
+  type JsonRpcRequester,
+} from "./evmRpc";
