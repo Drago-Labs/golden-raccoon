@@ -87,13 +87,13 @@ async function purgePostgres() {
   // Dynamically import pg so the script can run without node_modules if DB isn't configured
   let pg;
   try {
-    pg = await import("pg");
+    pg = createRequire(resolve(__dirname, "../frontend/package.json"))("pg");
   } catch {
     log("warn", "pg package not found — skipping Postgres purge.");
     return [];
   }
 
-  const client = new pg.default.Client({ connectionString: databaseUrl });
+  const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
 
   const results = [];
