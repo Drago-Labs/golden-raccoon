@@ -34,6 +34,13 @@ export default function EvidenceImportPage() {
         <ul>{report.analysisChecks?.map((item, i) => <li key={i}>{item.label} · {item.status} · {item.reason}</li>)}</ul></section>
       <section><h3 className="font-semibold">Sources</h3><ul>{report.sources.map((source, i) =>
         <li key={i}>{JSON.stringify(source)}</li>)}</ul></section>
+      {bundle.workbenches?.map((workbench, index) => (
+        <section key={index}>
+          <h3 className="font-semibold">{workbench.workbench}</h3>
+          <p>Captured {workbench.capturedAt}</p>
+          <pre className="overflow-x-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify({ input: workbench.input, result: workbench.result }, null, 2)}</pre>
+        </section>
+      ))}
       {report.riskReport && <section><h3 className="font-semibold">Complete risk report</h3>
         <pre className="overflow-x-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(report.riskReport, null, 2)}</pre></section>}
       <button type="button" onClick={() => window.print()} className="rounded border px-4 py-2 print:hidden">Print or save as PDF</button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { WorkbenchEvidenceDownload } from "@/components/WorkbenchEvidenceDownload";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
 import { CoverageNotice } from "./CoverageNotice";
 import { DepthChart } from "./DepthChart";
@@ -149,6 +150,7 @@ function WorkbenchSession({
 
       {report ? (
         <>
+          <WorkbenchEvidenceDownload workbench="liquidity-depth" input={input} result={report} />
           <section aria-labelledby="liquidity-venues-heading">
             <h2 id="liquidity-venues-heading" className="text-sm font-semibold">
               Venues ({report.venues.length})

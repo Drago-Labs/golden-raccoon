@@ -37,6 +37,8 @@ export async function shellNavigation(request: Request) {
     return response;
   } catch {
     const cache = await caches.open(CACHE_VERSION);
-    return (await cache.match(request)) ?? (await cache.match("/offline")) ?? Response.error();
+    const evidence = new URL(request.url).pathname === "/evidence/import"
+      ? await cache.match("/evidence/import") : undefined;
+    return evidence ?? (await cache.match("/offline")) ?? Response.error();
   }
 }

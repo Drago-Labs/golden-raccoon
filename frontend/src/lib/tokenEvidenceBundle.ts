@@ -1,3 +1,4 @@
+import { workbenchEvidenceList, type WorkbenchEvidence } from "./workbenchEvidence";
 import type { TokenScanResult } from "@/server/types";
 
 export const TOKEN_EVIDENCE_VERSION = 1;
@@ -5,16 +6,18 @@ export const TOKEN_EVIDENCE_VERSION = 1;
 export type TokenEvidenceBundle = {
   schemaVersion: typeof TOKEN_EVIDENCE_VERSION;
   exportedAt: string;
+  workbenches?: WorkbenchEvidence[];
   input: { symbol: string; tokenAddress: string; chain: string };
   scan: Pick<TokenScanResult, "symbol" | "tokenAddress" | "chain" | "overallRiskScore" | "opportunityScore" | "verdict" | "summary" | "reasons" | "riskBreakdown" | "analysisChecks" | "riskReport" | "sources" | "dataQuality" | "scannedAt">;
 };
 
-export function createTokenEvidenceBundle(scan: TokenScanResult, exportedAt = new Date().toISOString()): TokenEvidenceBundle {
+export function createTokenEvidenceBundle(scan: TokenScanResult, exportedAt = new Date().toISOString(), workbenches: WorkbenchEvidence[] = []): TokenEvidenceBundle {
   const { symbol, tokenAddress, chain, overallRiskScore, opportunityScore, verdict, summary, reasons,
     riskBreakdown, analysisChecks, riskReport, sources, dataQuality, scannedAt } = scan;
   return {
     schemaVersion: TOKEN_EVIDENCE_VERSION,
     exportedAt,
+    workbenches: workbenchEvidenceList.parse(workbenches),
     input: { symbol, tokenAddress, chain },
     scan: { symbol, tokenAddress, chain, overallRiskScore, opportunityScore, verdict, summary, reasons,
       riskBreakdown, analysisChecks, riskReport, sources, dataQuality, scannedAt },
@@ -43,7 +46,12 @@ export async function parseTokenEvidence(value: unknown): Promise<{ bundle: Toke
   if (!bundle || bundle.schemaVersion !== TOKEN_EVIDENCE_VERSION ||
     !bundle.scan || !bundle.input || !Array.isArray(bundle.scan.sources) ||
     !Array.isArray(bundle.scan.riskBreakdown) || !Array.isArray(bundle.scan.reasons) ||
-    typeof bundle.scan.summary !== "string" || typeof record.hash !== "string" ||
+    typeof bundle.scan.summary !== "string" || !bundle.scan.reasons.every(reason => typeof reason === "string") ||
+    typeof bundle.scan.scannedAt !== "string" || typeof bundle.scan.symbol !== "string" ||
+    typeof bundle.scan.chain !== "string" || typeof bundle.scan.tokenAddress !== "string" ||
+    (bundle.scan.analysisChecks !== undefined && (!Array.isArray(bundle.scan.analysisChecks) || bundle.scan.analysisChecks.some(item => !item || typeof item.label !== "string" || typeof item.status !== "string" || typeof item.reason !== "string"))) ||
+    (bundle.scan.riskReport?.topReasons !== undefined && (!Array.isArray(bundle.scan.riskReport.topReasons) || bundle.scan.riskReport.topReasons.some(reason => typeof reason !== "string"))) ||
+    !workbenchEvidenceList.safeParse(bundle.workbenches ?? []).success || typeof record.hash !== "string" ||
     !/^[0-9a-f]{64}$/.test(record.hash)) throw new Error("Unsupported or incomplete evidence file.");
   if (bundle.input.tokenAddress !== bundle.scan.tokenAddress ||
     bundle.input.chain !== bundle.scan.chain || bundle.input.symbol !== bundle.scan.symbol)
