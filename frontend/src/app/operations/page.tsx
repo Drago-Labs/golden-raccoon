@@ -1,3 +1,4 @@
+import { WorkbenchControls } from "@/components/WorkbenchControls";
 import { AlertTriangle, CheckCircle2, ClipboardCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { knownLimitations, releaseReadinessChecks } from "@/server/operations/releaseReadiness";
@@ -149,6 +150,7 @@ export default async function OperationsPage() {
         </div>
       </section>
       <OperationsSloPanel />
+      <WorkbenchControls />
     </AppShell>
   );
 }
