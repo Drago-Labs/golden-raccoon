@@ -1,5 +1,7 @@
+import type { SponsorshipState } from "./errors";
+
 export function coverageNotice(
-  state: "complete" | "partial" | "unavailable",
+  state: SponsorshipState,
   numSponsoring: number,
   numSponsored: number,
 ): string {

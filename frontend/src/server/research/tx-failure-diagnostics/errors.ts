@@ -1,15 +1,8 @@
-export type DiagnosisState = "complete" | "partial" | "unavailable";
+import { defineResearchError, type ResearchState } from "../_kit";
+
+export type DiagnosisState = ResearchState;
 
 export type TxFailureErrorCode = "invalid_request" | "invalid_xdr" | "not_found" | "response_too_large";
 
-export class TxFailureDiagnosticsError extends Error {
-  readonly code: TxFailureErrorCode;
-  readonly details?: unknown;
-
-  constructor(code: TxFailureErrorCode, message: string, details?: unknown) {
-    super(message);
-    this.name = "TxFailureDiagnosticsError";
-    this.code = code;
-    this.details = details;
-  }
-}
+export const TxFailureDiagnosticsError = defineResearchError<TxFailureErrorCode>("TxFailureDiagnosticsError");
+export type TxFailureDiagnosticsError = InstanceType<typeof TxFailureDiagnosticsError>;

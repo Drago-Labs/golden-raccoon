@@ -1,5 +1,6 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
+import type { ResearchState } from "../_kit";
 
 export const accountSignersRequestSchema = z
   .object({
@@ -48,7 +49,7 @@ export type AccountSignersResult = {
   walletAddress: string;
   accountAddress: string;
   network: "stellar-testnet" | "stellar-pubnet";
-  state: "complete" | "partial" | "unavailable";
+  state: ResearchState;
   generatedAt: string;
   observation: { ledger: number | null; closeTime: string | null; source: string | null };
   thresholds: ThresholdSet | null;

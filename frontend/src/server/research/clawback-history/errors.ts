@@ -1,15 +1,8 @@
-export type ClawbackHistoryState = "complete" | "partial" | "unavailable";
+import { defineResearchError, type ResearchState } from "../_kit";
+
+export type ClawbackHistoryState = ResearchState;
 
 export type ClawbackHistoryErrorCode = "invalid_request" | "asset_not_found" | "response_too_large";
 
-export class ClawbackHistoryError extends Error {
-  readonly code: ClawbackHistoryErrorCode;
-  readonly details?: unknown;
-
-  constructor(code: ClawbackHistoryErrorCode, message: string, details?: unknown) {
-    super(message);
-    this.name = "ClawbackHistoryError";
-    this.code = code;
-    this.details = details;
-  }
-}
+export const ClawbackHistoryError = defineResearchError<ClawbackHistoryErrorCode>("ClawbackHistoryError");
+export type ClawbackHistoryError = InstanceType<typeof ClawbackHistoryError>;
