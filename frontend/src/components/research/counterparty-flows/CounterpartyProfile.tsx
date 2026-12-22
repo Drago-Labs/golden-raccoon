@@ -1,13 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { CounterpartyFlowReport, WindowPreset } from "@/server/research/counterparty-flows/schema";
 import { AccountInput } from "./AccountInput";
 import { CoverageNotice } from "./CoverageNotice";
 import { CounterpartyTable } from "./CounterpartyTable";
-import { FlowChart } from "./FlowChart";
 import { useWorkbenchState } from "./useWorkbenchState";
 import { WindowSelector } from "./WindowSelector";
+
+const FlowChart = dynamic(() => import("./FlowChart").then((module) => module.FlowChart), { ssr: false });
 
 type Network = "stellar-testnet" | "stellar-pubnet";
 

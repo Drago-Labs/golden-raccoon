@@ -76,10 +76,23 @@ export const riskSnapshotDocumentSchema = z.object({
 export type RiskSnapshotDocument = z.infer<typeof riskSnapshotDocumentSchema>;
 export type RiskSnapshotAsset = z.infer<typeof riskSnapshotAssetSchema>;
 
+/**
+ * A saved report that is not a risk report. It shares the storage record, the
+ * permalink, the expiry and the revocation of risk snapshots, and keeps its own
+ * versioned document. Its `schemaVersion` is never one of
+ * `SUPPORTED_RISK_SNAPSHOT_VERSIONS`, so every risk-snapshot reader rejects it
+ * as `unknown_version` instead of misreading it.
+ */
+export type SavedReportVariantDocument = {
+  schemaVersion: string;
+  kind: string;
+  expiresAt: string;
+} & Record<string, unknown>;
+
 export type RiskSnapshotRecord = {
   id: string;
   schemaVersion: string;
-  snapshot: RiskSnapshotDocument;
+  snapshot: RiskSnapshotDocument | SavedReportVariantDocument;
   canonicalHash: string;
   identityKey: string;
   revocationTokenHash: string;

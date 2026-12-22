@@ -55,3 +55,16 @@ body[data-scroll-locked="true"] { overflow: hidden; touch-action: none; }
 .input-surface::placeholder { color: var(--color-fg-subtle); }
 .input-surface:focus { border-color: var(--color-brand-border); }
 .overlay-backdrop { background-color: var(--color-overlay); }
+
+
+/* Research pages predate the theme tokens and used low-opacity white copy.
+   Use an accessible theme-dependent foreground for their muted labels. */
+.insights-surface {
+  --insights-muted: color-mix(in srgb, var(--color-fg) 74%, var(--color-bg));
+}
+.insights-surface :is(.text-subtle, .text-muted, [class~="text-white/35"],
+  [class~="text-white/40"], [class~="text-white/42"], [class~="text-white/45"],
+  [class~="text-white/50"], [class~="text-white/54"], [class~="text-white/55"],
+  [class~="text-white/60"], .text-gray-500, .text-gray-600, .text-slate-500, .text-neutral-500) {
+  color: var(--insights-muted);
+}

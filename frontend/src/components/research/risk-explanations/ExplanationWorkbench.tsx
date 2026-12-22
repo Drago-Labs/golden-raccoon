@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
+import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { riskExplanationsMessages } from "@/i18n/research/catalogues/risk-explanations";
 import { ConfidencePanel } from "./ConfidencePanel";
 import { ContributionTable } from "./ContributionTable";
 import { EvidenceDrawer } from "./EvidenceDrawer";
@@ -85,6 +88,7 @@ function WorkbenchSession({
   handoffToken: string | null;
   endpoint: string;
 }) {
+  const t = useResearchMessages(riskExplanationsMessages);
   const [state, setState] = useState<FetchState>({ status: "idle" });
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -128,7 +132,7 @@ function WorkbenchSession({
           setState({
             status: "error",
             code: typeof payload?.error === "string" ? payload.error : "explanation_failed",
-            message: typeof payload?.message === "string" ? payload.message : "The report could not be analysed.",
+            message: typeof payload?.message === "string" ? payload.message : t("error.title"),
           });
           return;
         }
@@ -137,7 +141,7 @@ function WorkbenchSession({
       })
       .catch(() => {
         if (requestGeneration !== generation.current) return;
-        setState({ status: "error", code: "network_error", message: "The analysis request could not be completed." });
+        setState({ status: "error", code: "network_error", message: t("error.network") });
       });
 
     return () => {
@@ -145,7 +149,7 @@ function WorkbenchSession({
       generation.current += 1;
       clearStagedReports();
     };
-  }, [endpoint, handoffToken, sessionKey]);
+  }, [endpoint, handoffToken, sessionKey, t]);
 
   const explanation = state.status === "ready" ? state.explanation : null;
 
@@ -188,11 +192,11 @@ function WorkbenchSession({
 
   const statusMessage =
     state.status === "loading"
-      ? "Analysing the selected report."
+      ? t("status.loading")
       : state.status === "error"
-        ? `Analysis failed: ${state.message}`
+        ? t("status.failed", { message: state.message })
         : explanation
-          ? `Analysis ready. ${filtered.length} of ${explanation.contributions.length} contributions shown.`
+          ? t("status.ready", { shown: filtered.length, total: explanation.contributions.length })
           : "";
 
   return (
@@ -200,49 +204,47 @@ function WorkbenchSession({
       <LiveRegion message={statusMessage} />
 
       {state.status === "idle" ? (
-        <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-          No report is selected. Open this workbench from a risk score card to inspect how a report&apos;s factors relate to
-          its displayed result. Reports are held in memory for the current wallet session only.
-        </p>
+        <WorkbenchEmpty>{t("state.idle")}</WorkbenchEmpty>
       ) : null}
 
       {state.status === "loading" ? (
-        <p role="status" className="rounded-xl border border-white/10 px-4 py-6 text-sm text-subtle">
-          Analysing the selected report…
-        </p>
+        <WorkbenchLoading>{t("state.loading")}</WorkbenchLoading>
       ) : null}
 
       {state.status === "error" ? (
-        <div role="alert" className="rounded-xl border border-red-300/35 bg-red-400/8 px-4 py-4 text-sm text-red-200">
-          <p className="font-semibold">The report could not be analysed.</p>
-          <p className="mt-1 text-xs">{state.message}</p>
-          <p className="mt-1 font-mono text-[11px] opacity-80">{state.code}</p>
-        </div>
+        <WorkbenchError title={t("error.title")} message={state.message} code={state.code} />
       ) : null}
 
       {explanation ? (
         <>
           <section aria-labelledby="explanation-subject-heading" className="rounded-xl border border-white/10 p-4">
             <h2 id="explanation-subject-heading" className="text-sm font-semibold">
-              {explanation.subject.asset.symbol} on {explanation.subject.asset.chain}
+              {t("subject.heading", { symbol: explanation.subject.asset.symbol, chain: explanation.subject.asset.chain })}
             </h2>
             <p className="mt-1 text-xs text-subtle">
-              Report {explanation.subject.reportId} · verdict {explanation.subject.verdict} · buy risk{" "}
-              {explanation.subject.buyRisk}/100 · confidence {Math.round(explanation.subject.confidence * 100)}%
+              {t("subject.summary", {
+                reportId: explanation.subject.reportId,
+                verdict: explanation.subject.verdict,
+                buyRisk: explanation.subject.buyRisk,
+                confidence: Math.round(explanation.subject.confidence * 100),
+              })}
             </p>
             <p className="mt-1 break-all font-mono text-[11px] text-subtle">{explanation.subject.asset.identityKey}</p>
             <p className="mt-2 text-xs text-subtle">
-              Coverage: {explanation.coverage.state}. {explanation.coverage.note}
+              {t("subject.coverage", {
+                state: t(`coverageState.${explanation.coverage.state}`),
+                note: explanation.coverage.note,
+              })}
             </p>
           </section>
 
           {explanation.criticalBlockers.length > 0 ? (
             <section aria-labelledby="explanation-blockers-heading" className="rounded-xl border border-red-300/35 p-4">
               <h2 id="explanation-blockers-heading" className="text-sm font-semibold text-red-200">
-                Critical blockers ({explanation.criticalBlockers.length})
+                {t("blockers.heading", { count: explanation.criticalBlockers.length })}
               </h2>
               <p className="mt-1 text-xs text-subtle">
-                These stay listed whatever the filter hides below.
+                {t("blockers.note")}
               </p>
               <ul className="mt-2 space-y-1 text-xs" data-testid="critical-blockers">
                 {explanation.criticalBlockers.map((blocker) => (
@@ -259,17 +261,17 @@ function WorkbenchSession({
 
           <section aria-labelledby="explanation-filters-heading" className="rounded-xl border border-white/10 p-4">
             <h2 id="explanation-filters-heading" className="text-sm font-semibold">
-              Filter contributions
+              {t("filters.heading")}
             </h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <label className="text-xs">
-                <span className="block text-subtle">Agent</span>
+                <span className="block text-subtle">{t("filters.agent")}</span>
                 <select
                   value={filters.agent}
                   onChange={(event) => setFilters((current) => ({ ...current, agent: event.target.value }))}
                   className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-2 py-1.5"
                 >
-                  <option value="all">All agents</option>
+                  <option value="all">{t("filters.allAgents")}</option>
                   {agents.map((agent) => (
                     <option key={agent.value} value={agent.value}>
                       {agent.label}
@@ -278,13 +280,13 @@ function WorkbenchSession({
                 </select>
               </label>
               <label className="text-xs">
-                <span className="block text-subtle">Category</span>
+                <span className="block text-subtle">{t("filters.category")}</span>
                 <select
                   value={filters.category}
                   onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}
                   className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-2 py-1.5"
                 >
-                  <option value="all">All categories</option>
+                  <option value="all">{t("filters.allCategories")}</option>
                   {categories.map((category) => (
                     <option key={category} value={category}>
                       {category}
@@ -293,29 +295,29 @@ function WorkbenchSession({
                 </select>
               </label>
               <label className="text-xs">
-                <span className="block text-subtle">Kind</span>
+                <span className="block text-subtle">{t("filters.kind")}</span>
                 <select
                   value={filters.kind}
                   onChange={(event) => setFilters((current) => ({ ...current, kind: event.target.value }))}
                   className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-2 py-1.5"
                 >
-                  <option value="all">Scored and descriptive</option>
-                  <option value="scored">Scored only</option>
-                  <option value="descriptive">Descriptive only</option>
+                  <option value="all">{t("filters.allKinds")}</option>
+                  <option value="scored">{t("filters.scoredOnly")}</option>
+                  <option value="descriptive">{t("filters.descriptiveOnly")}</option>
                 </select>
               </label>
               <label className="text-xs">
-                <span className="block text-subtle">Evidence</span>
+                <span className="block text-subtle">{t("filters.evidence")}</span>
                 <select
                   value={filters.evidence}
                   onChange={(event) => setFilters((current) => ({ ...current, evidence: event.target.value }))}
                   className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-2 py-1.5"
                 >
-                  <option value="all">Any evidence state</option>
-                  <option value="resolved">Source linked</option>
-                  <option value="label_only">Label only</option>
-                  <option value="unlinked">No source named</option>
-                  <option value="ambiguous">Ambiguous</option>
+                  <option value="all">{t("filters.anyEvidence")}</option>
+                  <option value="resolved">{t("evidenceState.resolved")}</option>
+                  <option value="label_only">{t("evidenceState.label_only")}</option>
+                  <option value="unlinked">{t("evidenceState.unlinked")}</option>
+                  <option value="ambiguous">{t("filters.ambiguous")}</option>
                 </select>
               </label>
             </div>
@@ -325,24 +327,24 @@ function WorkbenchSession({
             <div className="space-y-6">
               <section aria-labelledby="explanation-table-heading">
                 <h2 id="explanation-table-heading" className="text-sm font-semibold">
-                  Contributions ({filtered.length} of {explanation.contributions.length})
+                  {t("table.heading", { shown: filtered.length, total: explanation.contributions.length })}
                 </h2>
                 <div className="mt-3">
                   <ContributionTable
                     contributions={filtered}
                     selectedKey={selectedKey}
                     onSelect={setSelectedKey}
-                    caption="Every factor the report recorded, with its agent, recorded impact and evidence state"
+                    caption={t("table.caption")}
                   />
                 </div>
               </section>
 
               <section aria-labelledby="explanation-tree-heading">
                 <h2 id="explanation-tree-heading" className="text-sm font-semibold">
-                  Drill-down
+                  {t("tree.heading")}
                 </h2>
                 <p className="mt-1 text-xs text-subtle">
-                  Arrow keys move and expand, Enter opens the evidence for a factor.
+                  {t("tree.hint")}
                 </p>
                 <div className="mt-3">
                   <ExplanationTree root={explanation.tree} onSelectContribution={setSelectedKey} selectedKey={selectedKey} />

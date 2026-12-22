@@ -3,10 +3,11 @@ import { inspectPermit, permitRequestSchema } from "@/server/research/permit-ins
 import { evaluateCapability } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { resolveWalletSession } from "@/server/security/walletSession";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const rateLimited = checkRateLimit(request, { namespace: "permit-inspector:read", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -27,3 +28,5 @@ export async function POST(request: Request) {
   const result = await inspectPermit(parsed.data);
   return NextResponse.json(result, { status: result.state === "unavailable" ? 503 : 200, headers: { "cache-control": "no-store" } });
 }
+
+export const POST = withWorkbenchMetrics("permit-inspector", handlePost);

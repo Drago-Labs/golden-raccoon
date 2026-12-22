@@ -11,6 +11,10 @@ This document outlines the Service Level Objectives (SLOs) and Error Budgets for
 - **Stellar Ledger Lag**: 99.0%
 - **API Latency**: 99.0%
 
+## Per-workbench SLOs
+
+Each research workbench also has an availability objective (99.0%) and a p95 latency objective (5,000 ms), measured over a rolling 60-minute window and shown on the operations dashboard. See [features/workbench-metrics.md](./features/workbench-metrics.md).
+
 ## Maintenance Windows
 Maintenance windows do not burn error budget if scheduled and communicated in advance.
 

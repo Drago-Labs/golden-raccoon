@@ -3,6 +3,7 @@ import { evaluateCapability } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { resolveWalletSession } from "@/server/security/walletSession";
 import { ATTRIBUTION_LIMITS, AttributionError, attributePerformance } from "@/server/research/performance-attribution";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 const headers = { "cache-control": "no-store" } as const;
@@ -13,7 +14,7 @@ function field(input: unknown, name: "walletAddress" | "network"): string | unde
   return typeof value === "string" ? value : undefined;
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const limited = checkRateLimit(request, { namespace: "performance-attribution", limit: 12, windowMs: 60_000 });
   if (limited) return limited;
 
@@ -58,3 +59,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withWorkbenchMetrics("performance-attribution", handlePost);

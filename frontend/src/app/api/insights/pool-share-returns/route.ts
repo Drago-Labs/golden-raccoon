@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { POOL_RETURNS_LIMITS, PoolReturnsError, calculatePoolReturns } from "@/server/research/pool-share-returns";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
 /** Read-only pool returns calculator. The handler never submits a transaction. */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "pool-share-returns", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -40,3 +41,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "pool_returns_calculation_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("pool-share-returns", handlePost);

@@ -7,7 +7,7 @@ on:
       - "frontend/src/components/research/watchlist-collections/**"
       - "frontend/src/app/insights/watchlist-collections/**"
       - "frontend/src/app/api/insights/watchlist-collections/**"
-      - "frontend/src/server/storage/migrations/20260912_watchlist_collections*.sql"
+      - "db/migrations/0005_watchlist_collections*.sql"
       - "frontend/tests/features/watchlist-collections/**"
       - ".github/workflows/feature-watchlist-collections.yml"
   push:
@@ -75,16 +75,16 @@ jobs:
         run: $PSQL -c "create table if not exists watchlist_entries (id text primary key);"
 
       - name: Apply the migration
-        run: $PSQL -f frontend/src/server/storage/migrations/20260912_watchlist_collections.sql
+        run: $PSQL -f db/migrations/0005_watchlist_collections.sql
 
       - name: Validate it
-        run: $PSQL -f frontend/src/server/storage/migrations/20260912_watchlist_collections.validate.sql
+        run: $PSQL -f db/migrations/0005_watchlist_collections.validate.sql
 
       - name: Apply it again, to prove it is repeatable
-        run: $PSQL -f frontend/src/server/storage/migrations/20260912_watchlist_collections.sql
+        run: $PSQL -f db/migrations/0005_watchlist_collections.sql
 
       - name: Roll it back
-        run: $PSQL -f frontend/src/server/storage/migrations/20260912_watchlist_collections.rollback.sql
+        run: $PSQL -f db/migrations/0005_watchlist_collections.rollback.sql
 
       - name: Confirm the rollback left the watchlist alone
         run: $PSQL -c "select 1 from watchlist_entries limit 1;"

@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { STABLECOIN_FLOW_LIMITS, StablecoinFlowError, trackStablecoinFlows } from "@/server/research/stablecoin-flows";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 const headers = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const limited = checkRateLimit(request, { namespace: "stablecoin-flows", limit: 10, windowMs: 60_000 });
   if (limited) return limited;
 
@@ -36,3 +37,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withWorkbenchMetrics("stablecoin-flows", handlePost);

@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Clock3, Database, FileWarning, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { RiskSnapshotActions } from "@/components/RiskSnapshotActions";
-import { readRiskSnapshot } from "@/server/snapshots/store";
+import { SavedComparisonView } from "@/components/research/token-comparison/SavedComparisonView";
+import { isSavedComparison, readSavedReport } from "@/server/research/token-comparison/savedComparison";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ function failureTitle(code: string) {
 
 export default async function RiskSnapshotPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const result = await readRiskSnapshot(id);
+  const result = await readSavedReport(id);
 
   if (!result.ok && result.code === "not_found") notFound();
 
@@ -45,6 +46,17 @@ export default async function RiskSnapshotPage({ params }: { params: Promise<{ i
   }
 
   const { snapshot } = result;
+
+  // A saved token comparison shares the permalink. It renders its own stored
+  // document; everything below this branch is the risk snapshot, unchanged.
+  if (isSavedComparison(snapshot)) {
+    return (
+      <AppShell>
+        <SavedComparisonView snapshot={snapshot} />
+      </AppShell>
+    );
+  }
+
   const report = snapshot.document;
   const staleAtCreation = Date.parse(snapshot.createdAt) >= Date.parse(report.freshness.staleAt);
 

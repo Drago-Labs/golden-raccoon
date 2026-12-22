@@ -1,13 +1,13 @@
-import { Server } from "@stellar/stellar-sdk";
+import { Horizon } from "@stellar/stellar-sdk";
 import { TOML_HEALTH_LIMITS } from "./limits";
 import type { AccountBacklink } from "./schema";
 
 export type AccountDeps = {
-  loadAccount: (server: Server, account: string) => Promise<{ home_domain?: string } | null>;
+  loadAccount: (server: Horizon.Server, account: string) => Promise<{ home_domain?: string } | null>;
 };
 
 const productionAccount: AccountDeps = {
-  loadAccount: async (server: Server, account: string) => {
+  loadAccount: async (server: Horizon.Server, account: string) => {
     try {
       const accountData = await server.loadAccount(account);
       return { home_domain: accountData.home_domain };
@@ -27,7 +27,7 @@ export async function checkAccountBacklinks(
     return [];
   }
 
-  const server = new Server("https://horizon.stellar.org");
+  const server = new Horizon.Server("https://horizon.stellar.org");
   const results: AccountBacklink[] = [];
 
   for (const account of accounts.slice(0, TOML_HEALTH_LIMITS.maxAccounts)) {

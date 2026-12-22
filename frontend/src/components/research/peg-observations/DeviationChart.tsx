@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { pegObservationsMessages } from "@/i18n/research/catalogues/peg-observations";
 import type { ObservationPoint } from "@/server/research/peg-observations/schema";
 
 const WIDTH = 640;
@@ -24,6 +27,8 @@ export function DeviationChart({
   thresholdBps: number;
   maxGapSeconds: number;
 }) {
+  const t = useResearchMessages(pegObservationsMessages);
+
   const plot = useMemo(() => {
     const converted = observations.filter((point) => point.deviationBps !== null);
     if (converted.length === 0) return null;
@@ -81,11 +86,7 @@ export function DeviationChart({
   }, [observations, thresholdBps, maxGapSeconds]);
 
   if (!plot) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        No observation in this window could be converted into the reference currency, so there is no deviation to plot.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("chart.empty")}</WorkbenchEmpty>;
   }
 
   return (
@@ -122,10 +123,10 @@ export function DeviationChart({
           />
         ))}
         <text x={PADDING} y={plot.thresholdY.above - 4} fill="var(--color-fg-subtle)" className="text-[10px]">
-          +{thresholdBps} bps
+          {t("chart.thresholdAbove", { bps: thresholdBps })}
         </text>
         <text x={PADDING} y={plot.thresholdY.below + 12} fill="var(--color-fg-subtle)" className="text-[10px]">
-          -{thresholdBps} bps
+          {t("chart.thresholdBelow", { bps: thresholdBps })}
         </text>
       </svg>
     </div>

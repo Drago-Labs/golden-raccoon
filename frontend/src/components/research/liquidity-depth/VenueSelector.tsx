@@ -1,13 +1,10 @@
 "use client";
 
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { liquidityDepthMessages } from "@/i18n/research/catalogues/liquidity-depth";
 import type { VenueAnalysis } from "@/server/research/liquidity-depth/schema";
-
-const modelLabel = {
-  orderbook: "Order book",
-  constant_product: "Constant product",
-  unsupported_model: "Model not implemented",
-} as const;
 
 /**
  * Venue picker. Each option states its model, because an order-book figure and
@@ -23,16 +20,14 @@ export function VenueSelector({
   selectedVenueId: string | null;
   onSelect: (venueId: string) => void;
 }) {
+  const t = useResearchMessages(liquidityDepthMessages);
+
   if (venues.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        No venue snapshot was supplied.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("venues.empty")}</WorkbenchEmpty>;
   }
 
   return (
-    <div role="radiogroup" aria-label="Venue" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <div role="radiogroup" aria-label={t("venues.label")} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {venues.map((analysis) => {
         const selected = analysis.venue.venueId === selectedVenueId;
 
@@ -49,14 +44,18 @@ export function VenueSelector({
           >
             <span className="block text-sm font-medium">{analysis.venue.label}</span>
             <span className="mt-1 block text-xs text-subtle">
-              {modelLabel[analysis.venue.model]} · {analysis.venue.feeBps} bps fee
+              {t("venues.modelAndFee", { model: t(`model.${analysis.venue.model}`), feeBps: analysis.venue.feeBps })}
             </span>
             <span className="mt-1 block text-xs text-subtle">
-              {analysis.venue.base.symbol}/{analysis.venue.quote.symbol} on {analysis.venue.base.chainId}
+              {t("venues.pairOnChain", {
+                base: analysis.venue.base.symbol,
+                quote: analysis.venue.quote.symbol,
+                chain: analysis.venue.base.chainId,
+              })}
             </span>
             <span className="mt-2 block">
               <StatusBadge tone={analysis.state === "complete" ? "success" : analysis.state === "partial" ? "warning" : "danger"}>
-                {analysis.state}
+                {t(`venueState.${analysis.state}`)}
               </StatusBadge>
             </span>
           </button>

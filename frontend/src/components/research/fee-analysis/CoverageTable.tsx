@@ -46,7 +46,7 @@ export function CoverageTable({ charges, excluded }: { charges: FeeCharge[]; exc
       ) : null}
 
       {excluded.length > 0 ? (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} role="region" aria-label="Records excluded from attribution" className="overflow-x-auto">
           <h3 className="text-sm font-semibold text-white/80">Records excluded from attribution</h3>
           <table className="mt-3 w-full min-w-[30rem] border-collapse text-left text-sm">
             <caption className="sr-only">Records deliberately excluded, and why</caption>

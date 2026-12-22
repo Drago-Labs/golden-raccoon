@@ -32,7 +32,7 @@ export const storageSchemaContract = {
     "getUserRuleRecord",
     "upsertUserRuleRecord",
   ],
-  migration: "frontend/src/server/storage/schema.sql",
+  migration: "db/migrations",
   sensitiveColumns: {
     wallets: ["address"],
   },

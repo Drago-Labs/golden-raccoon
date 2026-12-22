@@ -1,1 +1,8 @@
-export type LendingHealthState = "idle" | "loading" | "ready" | "error"; export class LendingHealthError extends Error { constructor(public code: "provider_unavailable" | "unsupported_market", message: string) { super(message); } }
+import { defineResearchError } from "../_kit";
+
+export type LendingHealthState = "idle" | "loading" | "ready" | "error";
+
+export type LendingHealthErrorCode = "provider_unavailable" | "unsupported_market";
+
+export const LendingHealthError = defineResearchError<LendingHealthErrorCode>("LendingHealthError");
+export type LendingHealthError = InstanceType<typeof LendingHealthError>;

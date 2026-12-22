@@ -8,7 +8,6 @@
 -- It is still destructive of user-authored metadata, so it is written to be
 -- run deliberately rather than as part of an automatic downgrade.
 
-begin;
 
 drop index if exists watchlist_saved_views_owner_idx;
 drop index if exists watchlist_collection_memberships_collection_idx;
@@ -21,4 +20,3 @@ drop table if exists watchlist_collection_memberships;
 drop table if exists watchlist_collection_tags;
 drop table if exists watchlist_collections;
 
-commit;

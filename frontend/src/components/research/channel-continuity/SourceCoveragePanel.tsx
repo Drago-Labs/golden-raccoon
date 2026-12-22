@@ -2,6 +2,9 @@
 
 import type { ContinuityCoverage, SourceCoverageRow } from "@/server/research/channel-continuity/schema";
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { channelContinuityMessages } from "@/i18n/research/catalogues/channel-continuity";
 
 export function SourceCoveragePanel({
   rows,
@@ -10,6 +13,8 @@ export function SourceCoveragePanel({
   rows: SourceCoverageRow[];
   coverage: ContinuityCoverage;
 }) {
+  const t = useResearchMessages(channelContinuityMessages);
+
   return (
     <div className="space-y-3" data-testid="source-coverage">
       <div className="rounded-xl border border-white/10 px-4 py-3 text-sm">
@@ -17,34 +22,36 @@ export function SourceCoveragePanel({
           <StatusBadge
             tone={coverage.state === "complete" ? "success" : coverage.state === "empty" ? "neutral" : "warning"}
           >
-            {coverage.state}
+            {t(`coverageState.${coverage.state}`)}
           </StatusBadge>
           <span className="text-xs text-subtle">
-            {coverage.analysableCount}/{coverage.observationCount} analysable · {coverage.eventCount} events
+            {t("coverage.summary", {
+              analysable: coverage.analysableCount,
+              total: coverage.observationCount,
+              events: coverage.eventCount,
+            })}
           </span>
         </span>
         <p className="mt-2 text-xs text-subtle">{coverage.note}</p>
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-          No sources contributed observations.
-        </p>
+        <WorkbenchEmpty>{t("coverage.empty")}</WorkbenchEmpty>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
             <caption className="py-2 text-left text-xs text-subtle">
-              Source coverage, including failures and claim kinds. Canonical references stay distinct from ambiguous claims.
+              {t("coverage.caption")}
             </caption>
             <thead>
               <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-subtle">
-                <th scope="col" className="py-2 pr-3">Source</th>
-                <th scope="col" className="py-2 pr-3">Obs</th>
-                <th scope="col" className="py-2 pr-3">Subjects</th>
-                <th scope="col" className="py-2 pr-3">Failed</th>
-                <th scope="col" className="py-2 pr-3">Missing archive</th>
-                <th scope="col" className="py-2 pr-3">Blocked</th>
-                <th scope="col" className="py-2 pr-3">Canonical / user / ambiguous</th>
+                <th scope="col" className="py-2 pr-3">{t("coverage.source")}</th>
+                <th scope="col" className="py-2 pr-3">{t("coverage.observations")}</th>
+                <th scope="col" className="py-2 pr-3">{t("coverage.subjects")}</th>
+                <th scope="col" className="py-2 pr-3">{t("coverage.failed")}</th>
+                <th scope="col" className="py-2 pr-3">{t("coverage.missingArchive")}</th>
+                <th scope="col" className="py-2 pr-3">{t("coverage.blocked")}</th>
+                <th scope="col" className="py-2 pr-3">{t("coverage.claimKinds")}</th>
               </tr>
             </thead>
             <tbody>

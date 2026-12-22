@@ -3,10 +3,11 @@ import { allowanceInventoryRequestSchema, buildAllowanceInventory } from "@/serv
 import { evaluateCapability } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { resolveWalletSession } from "@/server/security/walletSession";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const rateLimited = checkRateLimit(request, { namespace: "allowance-inventory:read", limit: 12, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -32,3 +33,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "inventory_unavailable", message }, { status: 503, headers: { "Retry-After": "15" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("allowance-inventory", handlePost);

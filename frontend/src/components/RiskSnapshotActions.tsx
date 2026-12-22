@@ -137,6 +137,16 @@ export function RiskSnapshotActions({ source, snapshotId, shareUrl, downloadUrl 
           </Link>
         </p>
       ) : null}
+      {source?.normalizedInput?.query ? (
+        <p className="mt-3 text-xs text-white/60">
+          <Link
+            href={`/insights/token-comparison?left=${encodeURIComponent(source.normalizedInput.query)}&leftChain=${encodeURIComponent(source.chain)}`}
+            className="underline underline-offset-2 hover:text-white"
+          >
+            Compare this asset with another one
+          </Link>
+        </p>
+      ) : null}
       {created ? <p className="mt-3 break-all text-xs text-white/48">Hash: {created.hash}</p> : null}
       <p className="mt-3 text-xs leading-5 text-white/42">Snapshots exclude wallet, strategy, transaction-plan, internal-note, and provider-secret fields by default.</p>
       <div aria-live="polite" className={`mt-2 text-sm ${error ? "text-red-200" : "text-emerald-200"}`}>{error ?? message}</div>

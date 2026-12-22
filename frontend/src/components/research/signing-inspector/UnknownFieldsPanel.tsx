@@ -1,3 +1,5 @@
+import { useResearchMessages } from "@/i18n/research/client";
+import { signingInspectorMessages } from "@/i18n/research/catalogues/signing-inspector";
 import type { UnknownField } from "@/server/research/signing-inspector/schema";
 
 /**
@@ -9,10 +11,12 @@ import type { UnknownField } from "@/server/research/signing-inspector/schema";
  * fully understood.
  */
 export function UnknownFieldsPanel({ unknownFields }: { unknownFields: UnknownField[] }) {
+  const t = useResearchMessages(signingInspectorMessages);
+
   if (unknownFields.length === 0) {
     return (
       <p data-testid="unknown-fields-empty" className="text-sm text-white/54">
-        Every field in this payload was decoded. That the bytes are readable is not a statement that signing them is safe.
+        {t("unknown.empty")}
       </p>
     );
   }

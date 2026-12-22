@@ -1,0 +1,135 @@
+/** Source catalogue for the risk explanation workbench. */
+export const en = {
+  "page.title": "Risk explanation workbench",
+  "page.description": "Trace how a risk report's recorded factors relate to the result it displayed.",
+  "page.intro":
+    "A read-only lens over a risk report you already hold. It links every recorded factor to the source the report named, separates scored contributions from descriptive ones, and states plainly where the scoring model does not permit an exact decomposition. It never changes a score, a verdict or a recommendation.",
+
+  "status.loading": "Analysing the selected report.",
+  "status.failed": "Analysis failed: {message}",
+  "status.ready": "Analysis ready. {shown} of {total} contributions shown.",
+
+  "state.idle":
+    "No report is selected. Open this workbench from a risk score card to inspect how a report's factors relate to its displayed result. Reports are held in memory for the current wallet session only.",
+  "state.loading": "Analysing the selected report…",
+  "error.title": "The report could not be analysed.",
+  "error.network": "The analysis request could not be completed.",
+
+  "subject.heading": "{symbol} on {chain}",
+  "subject.summary": "Report {reportId} · verdict {verdict} · buy risk {buyRisk}/100 · confidence {confidence}%",
+  "subject.coverage": "Coverage: {state}. {note}",
+
+  "coverageState.complete": "complete",
+  "coverageState.partial": "partial",
+  "coverageState.empty": "empty",
+
+  "blockers.heading": "Critical blockers ({count})",
+  "blockers.note": "These stay listed whatever the filter hides below.",
+
+  "filters.heading": "Filter contributions",
+  "filters.agent": "Agent",
+  "filters.allAgents": "All agents",
+  "filters.category": "Category",
+  "filters.allCategories": "All categories",
+  "filters.kind": "Kind",
+  "filters.allKinds": "Scored and descriptive",
+  "filters.scoredOnly": "Scored only",
+  "filters.descriptiveOnly": "Descriptive only",
+  "filters.evidence": "Evidence",
+  "filters.anyEvidence": "Any evidence state",
+  "filters.ambiguous": "Ambiguous",
+
+  "evidenceState.resolved": "Source linked",
+  "evidenceState.ambiguous": "Ambiguous source",
+  "evidenceState.label_only": "Label only",
+  "evidenceState.unlinked": "No source named",
+
+  "table.heading": "Contributions ({shown} of {total})",
+  "table.caption": "Every factor the report recorded, with its agent, recorded impact and evidence state",
+  "table.empty":
+    "No contribution matches the active filter. Critical blockers stay listed above regardless of filtering.",
+  "table.factor": "Factor",
+  "table.agent": "Agent",
+  "table.category": "Category",
+  "table.kind": "Kind",
+  "table.recordedImpact": "Recorded impact",
+  "table.evidence": "Evidence",
+  "table.critical": "Critical",
+  "table.notRecorded": "Not recorded",
+  "table.directionNoWeight": "{direction} · no weight",
+  "table.directionWeight": "{direction} · weight {weight}",
+
+  "kind.scored": "Scored",
+  "kind.descriptive": "Descriptive",
+
+  "direction.risk_increase": "risk increase",
+  "direction.risk_decrease": "risk decrease",
+  "direction.neutral": "neutral",
+
+  "tree.heading": "Drill-down",
+  "tree.hint": "Arrow keys move and expand, Enter opens the evidence for a factor.",
+  "tree.label": "Risk explanation drill-down",
+  "tree.severity": "severity {severity}",
+
+  "severity.critical": "critical",
+  "severity.high": "high",
+  "severity.medium": "medium",
+  "severity.low": "low",
+
+  "drawer.label": "Evidence detail",
+  "drawer.empty": "Select a factor to inspect the source it named.",
+  "drawer.close": "Close",
+  "drawer.reportedBy": "Reported by",
+  "drawer.contributionKey": "Contribution key",
+  "drawer.recordedImpact": "Recorded impact",
+  "drawer.notRecorded": "Not recorded. This factor is descriptive.",
+  "drawer.impactWithDirection": "{impact} ({direction})",
+  "drawer.detail": "Detail",
+  "drawer.source": "Source",
+  "drawer.sourceLabel": "Label",
+  "drawer.provider": "Provider",
+  "drawer.checkedAt": "Checked at",
+  "drawer.reference": "Reference",
+  "drawer.alsoCitedBy": "Also cited by",
+  "drawer.notCited": "No factor cited this source.",
+  "drawer.citedByCount": { one: "{count} factor", other: "{count} factors" },
+
+  "sourceStatus.connected": "connected",
+  "sourceStatus.mock": "mock",
+  "sourceStatus.unavailable": "unavailable",
+
+  "confidence.heading": "Score reconciliation and declared gaps",
+  "confidence.reportedBuyRisk": "Reported buy risk <strong>{value}/100</strong>.",
+  "confidence.attributed": "Attributed <strong>{value}</strong>.",
+  "confidence.noDecomposition": "No exact decomposition is available for this report.",
+  "confidence.caption": "Per-agent reconciliation of recorded factor impacts against the reported agent score",
+  "confidence.agent": "Agent",
+  "confidence.model": "Model",
+  "confidence.reported": "Reported",
+  "confidence.attributedColumn": "Attributed",
+  "confidence.unexplained": "Unexplained",
+  "confidence.factorCounts": "{scored} scored · {descriptive} descriptive",
+  "confidence.notDerivable": "Not derivable",
+  "confidence.wholeScore": "Whole score",
+  "confidence.contradictions": {
+    one: "{count} factor declare a direction that contradicts the sign of their recorded impact. They are listed as reported and excluded from any reconstruction.",
+    other:
+      "{count} factors declare a direction that contradicts the sign of their recorded impact. They are listed as reported and excluded from any reconstruction.",
+  },
+
+  "reconciliationModel.additive": "Additive",
+  "reconciliationModel.non_additive": "Not additive",
+  "reconciliationModel.unavailable": "No scored factors",
+
+  "gaps.heading": "Declared gaps ({count})",
+  "gaps.empty": "The report declared no missing evidence.",
+  "gaps.requiredFor": "Required for: {value}",
+  "gaps.retryable": "Retryable.",
+  "gaps.notRetryable": "Not retryable.",
+  "gaps.fallbackUsed": "A fallback was used.",
+  "gaps.noFallback": "No fallback was used.",
+
+  "gapImpact.high": "high impact",
+  "gapImpact.medium": "medium impact",
+  "gapImpact.low": "low impact",
+} as const;

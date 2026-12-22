@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { EVIDENCE_LIMITS, EvidenceError } from "@/server/research/evidence-coverage/schema";
 import { exploreEvidence } from "@/server/research/evidence-coverage/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Bounded, ephemeral evidence analysis.
@@ -12,7 +13,7 @@ import { checkRateLimit } from "@/server/security/rateLimit";
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "evidence-coverage", limit: 30, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -52,3 +53,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "evidence_analysis_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("evidence-coverage", handlePost);

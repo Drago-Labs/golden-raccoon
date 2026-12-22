@@ -1,4 +1,5 @@
 import { isAddress } from "viem";
+import type { ResearchStateWithEmpty } from "../_kit";
 import { z } from "zod";
 import { getEvmNetwork } from "@/lib/evm/config";
 
@@ -12,4 +13,4 @@ export const proxyRequestSchema = z.object({
 
 export type Observation = { kind: "code" | "slot" | "call"; address: string; detail: string; ok: boolean };
 export type ProxyNode = { address: string; role: "proxy" | "implementation" | "beacon"; code: boolean };
-export type ProxyResult = { network: string; blockNumber: number | null; state: "complete" | "partial" | "empty" | "unavailable"; classification: string; nodes: ProxyNode[]; edges: { from: string; to: string; kind: string }[]; authority: { address: string | null; conclusion: string }; observations: Observation[]; warnings: string[] };
+export type ProxyResult = { network: string; blockNumber: number | null; state: ResearchStateWithEmpty; classification: string; nodes: ProxyNode[]; edges: { from: string; to: string; kind: string }[]; authority: { address: string | null; conclusion: string }; observations: Observation[]; warnings: string[] };

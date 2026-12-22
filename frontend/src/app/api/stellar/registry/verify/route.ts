@@ -9,6 +9,7 @@ const bodySchema = z.object({
   network: z.string(),
   hash: z.string().min(1).max(100),
   localReportHash: z.string().optional(),
+  localEvidenceDigest: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
   assetKey: z.string().min(1).max(180).optional(),
 });
 
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
   try {
     const outcome = await verifyRiskPublication(network, parsed.data.hash, {
       localReportHash: parsed.data.localReportHash,
+      localEvidenceDigest: parsed.data.localEvidenceDigest,
       assetKey: parsed.data.assetKey,
     });
 

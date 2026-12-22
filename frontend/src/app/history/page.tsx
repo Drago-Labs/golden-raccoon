@@ -4,12 +4,14 @@ import { createFormatters } from "@/i18n/format";
 import { LocaleSelect } from "@/i18n/LocaleSelect";
 import { AppShell } from "@/components/AppShell";
 import { AuditExportButton } from "@/components/AuditExportButton";
-import { listAgentRunRecords, listApprovalRecords, listRecommendationRecords, listTransactionRecords } from "@/server/storage";
+import { DeleteWalletData } from "@/components/DeleteWalletData";
+import { ensureStorageReady, listAgentRunRecords, listApprovalRecords, listRecommendationRecords, listTransactionRecords } from "@/server/storage";
 import { DataTable } from "@/components/layout/DataTable";
 
 export const dynamic = "force-dynamic";
 
 export default async function HistoryPage() {
+  await ensureStorageReady();
   const { locale, timeZone } = await requestLocale();
   const t = messages(locale);
   const format = createFormatters(locale, timeZone);
@@ -33,6 +35,7 @@ export default async function HistoryPage() {
             <AuditExportButton />
           </div>
         </section>
+        <DeleteWalletData />
         <section className="glass-panel rounded-lg p-6">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>

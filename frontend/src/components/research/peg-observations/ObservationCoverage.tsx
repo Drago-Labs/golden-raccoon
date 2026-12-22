@@ -1,6 +1,8 @@
 "use client";
 
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { useResearchMessages } from "@/i18n/research/client";
+import { pegObservationsMessages } from "@/i18n/research/catalogues/peg-observations";
 import type { AssetCoverage, ObservationGap } from "@/server/research/peg-observations/schema";
 
 /**
@@ -19,42 +21,45 @@ export function ObservationCoverage({
   gaps: ObservationGap[];
   undefinedAssets: Array<{ identityKey: string; symbol: string; reason: string }>;
 }) {
+  const t = useResearchMessages(pegObservationsMessages);
+
   return (
     <section aria-labelledby="peg-coverage-heading" className="space-y-4">
       <h3 id="peg-coverage-heading" className="text-sm font-semibold">
-        Observation coverage
+        {t("coverage.heading")}
       </h3>
 
       <div className="rounded-xl border border-white/10 p-4">
         <StatusBadge tone={coverage.state === "complete" ? "success" : coverage.state === "partial" ? "warning" : "danger"}>
-          {coverage.state}
+          {t(`coverageState.${coverage.state}`)}
         </StatusBadge>
         <p className="mt-2 text-xs text-subtle">{coverage.note}</p>
         <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
           <div>
-            <dt className="text-subtle">Observations</dt>
+            <dt className="text-subtle">{t("coverage.observations")}</dt>
             <dd className="tabular-nums">
-              {coverage.convertedCount} converted of {coverage.observationCount}
+              {t("coverage.convertedOf", { converted: coverage.convertedCount, total: coverage.observationCount })}
             </dd>
           </div>
           <div>
-            <dt className="text-subtle">Stale / duplicate timestamps</dt>
+            <dt className="text-subtle">{t("coverage.staleDuplicate")}</dt>
             <dd className="tabular-nums">
               {coverage.staleCount} / {coverage.duplicateTimestampCount}
             </dd>
           </div>
           <div>
-            <dt className="text-subtle">Gaps</dt>
+            <dt className="text-subtle">{t("coverage.gaps")}</dt>
             <dd className="tabular-nums">
-              {coverage.gapCount}
-              {coverage.longestGapSeconds > 0 ? ` · longest ${coverage.longestGapSeconds}s` : ""}
+              {coverage.longestGapSeconds > 0
+                ? t("coverage.gapsWithLongest", { count: coverage.gapCount, seconds: coverage.longestGapSeconds })
+                : coverage.gapCount}
             </dd>
           </div>
           <div>
-            <dt className="text-subtle">Window observed</dt>
+            <dt className="text-subtle">{t("coverage.windowObserved")}</dt>
             <dd className="tabular-nums">
               {coverage.observedWindowFraction === null
-                ? "Not derivable"
+                ? t("notDerivable")
                 : `${(coverage.observedWindowFraction * 100).toFixed(1)}%`}
             </dd>
           </div>
@@ -63,7 +68,7 @@ export function ObservationCoverage({
 
       {gaps.length > 0 ? (
         <div data-testid="observation-gaps">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-subtle">Unobserved intervals ({gaps.length})</h4>
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-subtle">{t("coverage.unobservedIntervals", { count: gaps.length })}</h4>
           <ul className="mt-2 space-y-2">
             {gaps.map((gap) => (
               <li key={`${gap.afterObservedAt}-${gap.beforeObservedAt}`} className="rounded-lg border border-white/10 px-3 py-2 text-xs">
@@ -80,7 +85,7 @@ export function ObservationCoverage({
       {undefinedAssets.length > 0 ? (
         <div data-testid="undefined-assets">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-subtle">
-            Assets with no declared peg ({undefinedAssets.length})
+            {t("coverage.undefinedAssets", { count: undefinedAssets.length })}
           </h4>
           <ul className="mt-2 space-y-2">
             {undefinedAssets.map((asset) => (

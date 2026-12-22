@@ -1,19 +1,17 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useResearchMessages } from "@/i18n/research/client";
+import { signingInspectorMessages } from "@/i18n/research/catalogues/signing-inspector";
 
 type PayloadKind = "evm_calldata" | "evm_typed_data" | "stellar_envelope";
 
 const STELLAR_NETWORKS = [
-  { label: "Public network", passphrase: "Public Global Stellar Network ; September 2015" },
-  { label: "Testnet", passphrase: "Test SDF Network ; September 2015" },
-];
+  { label: "stellarNetwork.public", passphrase: "Public Global Stellar Network ; September 2015" },
+  { label: "stellarNetwork.testnet", passphrase: "Test SDF Network ; September 2015" },
+] as const;
 
-const KIND_LABELS: Array<{ id: PayloadKind; label: string; hint: string }> = [
-  { id: "evm_calldata", label: "EVM calldata", hint: "Hex calldata, starting with 0x." },
-  { id: "evm_typed_data", label: "EIP-712 typed data", hint: "The JSON document your wallet would show you." },
-  { id: "stellar_envelope", label: "Stellar envelope", hint: "A base64 transaction envelope (XDR)." },
-];
+const PAYLOAD_KINDS: PayloadKind[] = ["evm_calldata", "evm_typed_data", "stellar_envelope"];
 
 /**
  * The unsigned payload a user wants to look at before opening their wallet.
@@ -32,6 +30,7 @@ export type PayloadSubmission = {
 };
 
 export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (request: PayloadSubmission) => void }) {
+  const t = useResearchMessages(signingInspectorMessages);
   const kindId = useId();
   const payloadId = useId();
   const accountId = useId();
@@ -45,21 +44,21 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
   const [expectedAccount, setExpectedAccount] = useState("");
   const [expectedChainId, setExpectedChainId] = useState("1");
   const [expectedContract, setExpectedContract] = useState("");
-  const [expectedStellarNetwork, setExpectedStellarNetwork] = useState(STELLAR_NETWORKS[0].passphrase);
+  const [expectedStellarNetwork, setExpectedStellarNetwork] = useState<string>(STELLAR_NETWORKS[0].passphrase);
   const [error, setError] = useState<string | null>(null);
   const isStellar = kind === "stellar_envelope";
 
-  const active = KIND_LABELS.find((entry) => entry.id === kind) as (typeof KIND_LABELS)[number];
+  const hint = t(`payloadHint.${kind}`);
 
   return (
     <form
-      aria-label="Signing payload"
+      aria-label={t("input.formLabel")}
       className="glass-panel flex flex-col gap-4 rounded-[28px] p-5 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
 
         if (payload.trim().length === 0) {
-          setError("Paste the unsigned payload you want to inspect.");
+          setError(t("input.missing"));
           return;
         }
 
@@ -77,7 +76,7 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
         <div className="flex flex-col gap-1.5 sm:w-64">
           <label htmlFor={kindId} className="text-xs font-medium uppercase tracking-[0.14em] text-white/54">
-            Payload kind
+            {t("input.kind")}
           </label>
           <select
             id={kindId}
@@ -86,9 +85,9 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
             onChange={(event) => setKind(event.target.value as PayloadKind)}
             className="w-full rounded-2xl border border-white/12 bg-white/5 px-4 py-2.5 text-sm text-white outline-none focus-visible:border-white/40 focus-visible:ring-2 focus-visible:ring-white/40"
           >
-            {KIND_LABELS.map((entry) => (
-              <option key={entry.id} value={entry.id} className="bg-[#151515]">
-                {entry.label}
+            {PAYLOAD_KINDS.map((entry) => (
+              <option key={entry} value={entry} className="bg-[#151515]">
+                {t(`payloadKind.${entry}`)}
               </option>
             ))}
           </select>
@@ -96,7 +95,7 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
 
         <div className="flex flex-1 flex-col gap-1.5">
           <label htmlFor={accountId} className="text-xs font-medium uppercase tracking-[0.14em] text-white/54">
-            Account you expect (optional)
+            {t("input.account")}
           </label>
           <input
             id={accountId}
@@ -105,7 +104,7 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
             spellCheck={false}
             autoComplete="off"
             onChange={(event) => setExpectedAccount(event.target.value)}
-            placeholder="0x… or G…"
+            placeholder={t("input.accountPlaceholder")}
             className="w-full rounded-2xl border border-white/12 bg-white/5 px-4 py-2.5 font-mono text-sm text-white outline-none focus-visible:border-white/40 focus-visible:ring-2 focus-visible:ring-white/40"
           />
         </div>
@@ -118,12 +117,12 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
         somewhere the user did not mean.
       */}
       <fieldset className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <legend className="mb-1 text-xs font-medium uppercase tracking-[0.14em] text-white/54">Context you expect</legend>
+        <legend className="mb-1 text-xs font-medium uppercase tracking-[0.14em] text-white/54">{t("input.context")}</legend>
 
         {isStellar ? (
           <div className="flex flex-1 flex-col gap-1.5">
             <label htmlFor={stellarNetworkId} className="text-xs text-white/54">
-              Stellar network
+              {t("input.stellarNetwork")}
             </label>
             <select
               id={stellarNetworkId}
@@ -134,7 +133,7 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
             >
               {STELLAR_NETWORKS.map((option) => (
                 <option key={option.passphrase} value={option.passphrase} className="bg-[#151515]">
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
@@ -143,7 +142,7 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
           <>
             <div className="flex flex-col gap-1.5 sm:w-40">
               <label htmlFor={chainId} className="text-xs text-white/54">
-                Chain id
+                {t("input.chainId")}
               </label>
               <input
                 id={chainId}
@@ -158,7 +157,7 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
 
             <div className="flex flex-1 flex-col gap-1.5">
               <label htmlFor={contractId} className="text-xs text-white/54">
-                Contract
+                {t("input.contract")}
               </label>
               <input
                 id={contractId}
@@ -167,7 +166,7 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
                 spellCheck={false}
                 autoComplete="off"
                 onChange={(event) => setExpectedContract(event.target.value)}
-                placeholder="0x…"
+                placeholder={t("input.contractPlaceholder")}
                 className="w-full rounded-2xl border border-white/12 bg-white/5 px-4 py-2.5 font-mono text-sm text-white outline-none focus-visible:border-white/40 focus-visible:ring-2 focus-visible:ring-white/40"
               />
             </div>
@@ -177,7 +176,7 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor={payloadId} className="text-xs font-medium uppercase tracking-[0.14em] text-white/54">
-          Unsigned payload
+          {t("input.payload")}
         </label>
         <textarea
           id={payloadId}
@@ -188,11 +187,11 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : `${payloadId}-hint`}
           onChange={(event) => setPayload(event.target.value)}
-          placeholder={active.hint}
+          placeholder={hint}
           className="w-full resize-y rounded-2xl border border-white/12 bg-white/5 px-4 py-3 font-mono text-xs leading-5 text-white outline-none focus-visible:border-white/40 focus-visible:ring-2 focus-visible:ring-white/40"
         />
         <p id={`${payloadId}-hint`} className="text-xs text-white/42">
-          {active.hint} Never paste a private key or seed phrase — this tool does not need one and cannot use one.
+          {t("input.hint", { hint })}
         </p>
       </div>
 
@@ -208,7 +207,7 @@ export function PayloadInput({ busy, onSubmit }: { busy: boolean; onSubmit: (req
           disabled={busy}
           className="rounded-2xl border border-white/14 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/16 focus-visible:ring-2 focus-visible:ring-white/40 disabled:opacity-50"
         >
-          {busy ? "Decoding…" : "Decode"}
+          {busy ? t("input.decoding") : t("input.decode")}
         </button>
       </div>
     </form>

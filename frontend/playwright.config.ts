@@ -54,7 +54,7 @@ export default defineConfig({
       },
     },
   ],
-  webServer: isCI
+  webServer: process.env.INSIGHTS_PRODUCTION_BUILD ? undefined : isCI
     ? {
         command: "npm run build && npm run start",
         port,

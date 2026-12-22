@@ -3,10 +3,11 @@ import { buildReservePlan, reservePlannerRequestSchema } from "@/server/research
 import { evaluateCapability } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { resolveWalletSession } from "@/server/security/walletSession";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const limited = checkRateLimit(request, { namespace: "reserve-planner:read", limit: 20, windowMs: 60_000 });
   if (limited) return limited;
   const parsed = reservePlannerRequestSchema.safeParse(await request.json().catch(() => null));
@@ -23,3 +24,5 @@ export async function POST(request: Request) {
   const result = await buildReservePlan({ ...parsed.data, walletAddress });
   return NextResponse.json(result, { status: result.state === "unavailable" ? 503 : 200, headers: result.state === "unavailable" ? { "Retry-After": "15" } : undefined });
 }
+
+export const POST = withWorkbenchMetrics("reserve-planner", handlePost);

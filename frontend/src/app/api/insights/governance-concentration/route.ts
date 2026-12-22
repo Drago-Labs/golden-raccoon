@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { GovernanceError, assertGovernorAddress, summarizeGovernance, type GovernorInput } from "@/server/research/governance-concentration/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "governance-concentration", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -31,3 +32,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "governance_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("governance-concentration", handlePost);

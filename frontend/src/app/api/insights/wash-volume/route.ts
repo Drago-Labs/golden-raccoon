@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { WashVolumeError, analyzeWashVolume, type Trade } from "@/server/research/wash-volume/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "wash-volume", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
   let body: unknown;
@@ -34,3 +35,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "wash_volume_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("wash-volume", handlePost);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readRiskSnapshot } from "@/server/snapshots/store";
+import { readSavedReport } from "@/server/research/token-comparison/savedComparison";
 
 const SNAPSHOT_ID = /^snapshot_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -25,7 +25,9 @@ export async function GET(
     return secureHeaders(NextResponse.json({ error: "Invalid snapshot id." }, { status: 400 }));
   }
 
-  const result = await readRiskSnapshot(id);
+  // Risk snapshots and saved token comparisons share this permalink. Each is
+  // read through its own integrity checks; see `readSavedReport`.
+  const result = await readSavedReport(id);
   if (!result.ok) {
     return secureHeaders(NextResponse.json({ error: result.detail, code: result.code }, { status: failureStatus(result.code) }));
   }

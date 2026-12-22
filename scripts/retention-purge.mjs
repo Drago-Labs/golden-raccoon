@@ -35,7 +35,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const isDryRun = process.env.DRY_RUN === "true";
-const batchSize = parseInt(process.env.PURGE_BATCH_SIZE ?? "500", 10);
+const batchSize = Number(process.env.PURGE_BATCH_SIZE ?? "500");
+if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 10_000) {
+  throw new Error("PURGE_BATCH_SIZE must be an integer between 1 and 10000.");
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Retention windows (days) — read from environment, with production defaults
@@ -84,16 +87,13 @@ async function purgePostgres() {
     return [];
   }
 
-  // Dynamically import pg so the script can run without node_modules if DB isn't configured
-  let pg;
-  try {
-    pg = await import("pg");
-  } catch {
-    log("warn", "pg package not found — skipping Postgres purge.");
-    return [];
-  }
-
-  const client = new pg.default.Client({ connectionString: databaseUrl });
+  // Resolve pg from the frontend workspace, where it is declared.
+  const pg = createRequire(resolve(__dirname, "../frontend/package.json"))("pg");
+  const client = new pg.Client({
+    connectionString: databaseUrl,
+    connectionTimeoutMillis: 10_000,
+    statement_timeout: 30_000,
+  });
   await client.connect();
 
   const results = [];

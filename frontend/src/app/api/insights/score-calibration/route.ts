@@ -5,6 +5,7 @@ import { SCORE_CALIBRATION_LIMITS } from "@/server/research/score-calibration/li
 import { detectDepeg, detectIncident, detectLargeDrawdown } from "@/server/research/score-calibration/outcomeDetection";
 import { readScoreSnapshots } from "@/server/research/score-calibration/snapshotReader";
 import { buildCalibrationReport } from "@/server/research/score-calibration/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only score calibration report.
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "score-calibration", limit: 20, windowMs: 60_000 });
   if (rateLimited) {
     return rateLimited;
@@ -57,3 +58,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "score_calibration_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("score-calibration", handlePost);

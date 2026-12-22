@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { diagnoseFailedTransaction, TX_FAILURE_LIMITS, TxFailureDiagnosticsError } from "@/server/research/tx-failure-diagnostics";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
 /** Read-only diagnosis. The handler never signs, retries, or rebuilds a transaction. */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "tx-failure-diagnostics", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -40,3 +41,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "tx_failure_diagnostics_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("tx-failure-diagnostics", handlePost);

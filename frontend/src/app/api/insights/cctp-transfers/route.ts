@@ -7,6 +7,7 @@ import { checkEvmNonceUsed } from "@/server/research/cctp-transfers/evmDestinati
 import { decodeSourceBurn } from "@/server/research/cctp-transfers/sourceDecoder";
 import { checkStellarNonceUsed } from "@/server/research/cctp-transfers/stellarDestination";
 import { trackCctpTransfer } from "@/server/research/cctp-transfers/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only CCTP transfer tracking.
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "cctp-transfers", limit: 20, windowMs: 60_000 });
   if (rateLimited) {
     return rateLimited;
@@ -59,3 +60,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "cctp_transfer_tracking_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("cctp-transfers", handlePost);

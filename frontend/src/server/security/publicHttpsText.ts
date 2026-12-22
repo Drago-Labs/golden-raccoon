@@ -1,6 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { request } from "node:https";
 import { BlockList, isIP } from "node:net";
+import { classifyProviderStatus, observeProviderCall } from "@/server/observability/workbenchMetrics";
 
 const blockedIpv4 = new BlockList();
 for (const [address, prefix] of [
@@ -90,7 +91,12 @@ export async function readPublicHttpsText(value: string, maxBytes: number, timeo
   let url = parsePublicHttpsUrl(value);
   for (let hop = 0; hop <= 3; hop++) {
     const address = await resolvePublicAddress(url.hostname);
-    const response = await requestPinnedText(url, address, maxBytes, timeoutMs);
+    const target = url;
+    const response = await observeProviderCall(
+      "public_https",
+      () => requestPinnedText(target, address, maxBytes, timeoutMs),
+      (result) => classifyProviderStatus(result.status),
+    );
     if (response.status >= 300 && response.status < 400) {
       if (!response.location || hop === 3) throw new Error("Redirect limit exceeded");
       url = parsePublicHttpsUrl(new URL(response.location, url).toString());

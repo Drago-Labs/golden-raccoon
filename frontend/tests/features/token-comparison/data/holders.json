@@ -1,0 +1,65 @@
+{
+  "network": "stellar-testnet",
+  "assets": {
+    "USDC:GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU": {
+      "ledger": 1000001,
+      "ledgerClosedAt": "2026-12-01T12:00:06Z",
+      "failure": null,
+      "supply": {
+        "issued": "1000.0000000",
+        "authorized": "1000.0000000",
+        "authorizedToMaintainLiabilities": "0.0000000",
+        "unauthorized": "0.0000000",
+        "liquidityPools": "0.0000000",
+        "claimableBalances": "0.0000000",
+        "contracts": "0.0000000",
+        "numAccounts": 4
+      },
+      "records": [
+        {
+          "accountId": "GDKWN7TCZT2E6QGQYDGEWD2FLJEYWOXGX6AKBKT55Q6V6HIW76RPRMB7",
+          "balance": "400.0000000"
+        },
+        {
+          "accountId": "GADN7W4OPTBNTRM64GRJGNSXA2NWB5CVCRENCRFM44WKXPQO4WQCUB3W",
+          "balance": "300.0000000"
+        },
+        {
+          "accountId": "GDKU6WGUYCQHQHP6BMMAZY2ALM5JDAUE7JDEMP5DSJJPEAGFOFS7RQJH",
+          "balance": "200.0000000"
+        },
+        {
+          "accountId": "GCHUZS5KQDI3TPG6SXSGBACK6G4QGKUFRUJ6S35D4JDGMJJ7S675ZGHB",
+          "balance": "100.0000000"
+        }
+      ],
+      "poolsTruncated": false
+    },
+    "AQUA:GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE": {
+      "ledger": 1000002,
+      "ledgerClosedAt": "2026-12-01T12:00:11Z",
+      "failure": null,
+      "supply": {
+        "issued": "500.0000000",
+        "authorized": "500.0000000",
+        "authorizedToMaintainLiabilities": "0.0000000",
+        "unauthorized": "0.0000000",
+        "liquidityPools": "0.0000000",
+        "claimableBalances": "0.0000000",
+        "contracts": "0.0000000",
+        "numAccounts": 4
+      },
+      "records": [
+        {
+          "accountId": "GADN7W4OPTBNTRM64GRJGNSXA2NWB5CVCRENCRFM44WKXPQO4WQCUB3W",
+          "balance": "450.0000000"
+        },
+        {
+          "accountId": "GDKU6WGUYCQHQHP6BMMAZY2ALM5JDAUE7JDEMP5DSJJPEAGFOFS7RQJH",
+          "balance": "50.0000000"
+        }
+      ],
+      "poolsTruncated": false
+    }
+  }
+}

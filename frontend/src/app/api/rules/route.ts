@@ -3,7 +3,7 @@ import { z } from "zod";
 import { withCacheHeaders } from "@/server/cache/strategy";
 import { assertApprovalOnly } from "@/server/security/policy";
 import { checkRateLimit } from "@/server/security/rateLimit";
-import { getUserRuleRecord, upsertUserRuleRecord } from "@/server/storage";
+import { ensureStorageReady, getUserRuleRecord, upsertUserRuleRecord } from "@/server/storage";
 import {
   chainFamilySchema,
   networkSchema,
@@ -43,7 +43,8 @@ const ruleSchema = z.object({
   }
 });
 
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
+  await ensureStorageReady();
   const rateLimited = checkRateLimit(request, { namespace: "rules", limit: 60, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -68,6 +69,7 @@ export function GET(request: NextRequest) {
 }
 
 export async function POST(request: Request) {
+  await ensureStorageReady();
   const rateLimited = checkRateLimit(request, { namespace: "rules:update", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) {

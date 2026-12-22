@@ -58,9 +58,9 @@ reorder either lands completely or not at all.
 
 ### Migration
 
-`frontend/src/server/storage/migrations/20260912_watchlist_collections.sql`,
+`db/migrations/0005_watchlist_collections.sql`,
 with `.rollback.sql` and `.validate.sql` beside it, following the layout the
-`20260728_chain_aware_identity` set established.
+`0004_chain_aware_identity` set established.
 
 It is **additive only**: four new tables, no existing table altered and no
 existing row touched.

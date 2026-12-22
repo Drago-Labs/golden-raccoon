@@ -1,9 +1,11 @@
 "use client";
 
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { newsLineageMessages } from "@/i18n/research/catalogues/news-lineage";
 import type { ArticleRef, ClaimTimelineEntry } from "@/server/research/news-lineage/schema";
 
-const kindLabel = { event: "Event time", publication: "Publication time", unknown: "Not placeable" } as const;
 const kindTone = { event: "success", publication: "neutral", unknown: "warning" } as const;
 
 /**
@@ -14,14 +16,11 @@ const kindTone = { event: "success", publication: "neutral", unknown: "warning" 
  * rather than being given a time it does not have.
  */
 export function ClaimTimeline({ timeline, articles }: { timeline: ClaimTimelineEntry[]; articles: ArticleRef[] }) {
+  const t = useResearchMessages(newsLineageMessages);
   const byId = new Map(articles.map((article) => [article.articleId, article]));
 
   if (timeline.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        There is no article evidence to place on a chronology.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("timeline.empty")}</WorkbenchEmpty>;
   }
 
   return (
@@ -32,9 +31,9 @@ export function ClaimTimeline({ timeline, articles }: { timeline: ClaimTimelineE
         return (
           <li key={entry.articleId} className="rounded-lg border border-white/10 px-3 py-2 text-xs">
             <span className="flex flex-wrap items-center gap-2">
-              <StatusBadge tone={kindTone[entry.kind]}>{kindLabel[entry.kind]}</StatusBadge>
-              <span className="font-mono">{entry.at ?? "No usable timestamp"}</span>
-              {entry.isCorrection ? <StatusBadge tone="warning">Correction</StatusBadge> : null}
+              <StatusBadge tone={kindTone[entry.kind]}>{t(`timelineKind.${entry.kind}`)}</StatusBadge>
+              <span className="font-mono">{entry.at ?? t("timeline.noTimestamp")}</span>
+              {entry.isCorrection ? <StatusBadge tone="warning">{t("timeline.correction")}</StatusBadge> : null}
             </span>
             <span className="mt-1 block">{article?.title}</span>
             <span className="block text-subtle">{article?.domain}</span>

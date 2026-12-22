@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { COMPARISON_LIMITS, RunComparisonError, type RunReader } from "@/server/research/run-comparison/schema";
 import { compareRuns } from "@/server/research/run-comparison/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only comparison of two saved runs.
@@ -40,7 +41,7 @@ function storageReader(): RunReader {
   };
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "run-comparison", limit: 40, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -76,3 +77,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "run_comparison_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("run-comparison", handlePost);

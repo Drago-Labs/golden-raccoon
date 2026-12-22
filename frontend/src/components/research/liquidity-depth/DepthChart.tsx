@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { liquidityDepthMessages } from "@/i18n/research/catalogues/liquidity-depth";
 import type { AssetIdentity, DepthLevel } from "@/server/research/liquidity-depth/schema";
 
 const WIDTH = 560;
@@ -14,6 +17,7 @@ const PADDING = 28;
  * in the accompanying table, so nothing is reachable only by looking at it.
  */
 export function DepthChart({ levels, base }: { levels: DepthLevel[]; base: AssetIdentity }) {
+  const t = useResearchMessages(liquidityDepthMessages);
   const path = useMemo(() => {
     if (levels.length === 0) return null;
 
@@ -34,11 +38,7 @@ export function DepthChart({ levels, base }: { levels: DepthLevel[]; base: Asset
   }, [levels]);
 
   if (!path) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        There is no depth curve to plot for this venue.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("chart.empty")}</WorkbenchEmpty>;
   }
 
   return (

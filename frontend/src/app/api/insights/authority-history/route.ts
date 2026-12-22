@@ -8,6 +8,7 @@ import {
 import { evaluateCapability } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { resolveWalletSession } from "@/server/security/walletSession";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Contract-scoped, read-only authority history.
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const rateLimited = checkRateLimit(request, {
     namespace: "authority-history:read",
     limit: 12,
@@ -83,3 +84,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withWorkbenchMetrics("authority-history", handlePost);

@@ -4,6 +4,7 @@ import { NetworkCongestionError, type CongestionErrorCode } from "@/server/resea
 import { CONGESTION_LIMITS } from "@/server/research/network-congestion/limits";
 import { createHorizonLedgerReader } from "@/server/research/network-congestion/ledgerReader";
 import { explainCongestion } from "@/server/research/network-congestion/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only ledger capacity, surge periods, and separated inclusion fees.
@@ -30,7 +31,7 @@ function statusFor(code: CongestionErrorCode): number {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "network-congestion", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) return rateLimited;
@@ -76,3 +77,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "network_congestion_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("network-congestion", handlePost);

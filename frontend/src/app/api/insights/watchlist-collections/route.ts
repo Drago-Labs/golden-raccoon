@@ -5,6 +5,7 @@ import { COLLECTION_LIMITS, CollectionsError, type OwnerScope } from "@/server/r
 import { createMemoryCollectionsRepository } from "@/server/research/watchlist-collections/memoryRepository";
 import { runCollectionsCommand } from "@/server/research/watchlist-collections/service";
 import type { CollectionsRepository } from "@/server/research/watchlist-collections/repository";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Wallet-scoped CRUD over collection metadata.
@@ -48,7 +49,7 @@ function watchlistEntryIds(owner: OwnerScope): string[] {
     .map((entry) => entry.id);
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "watchlist-collections", limit: 60, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -89,3 +90,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "collections_command_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("watchlist-collections", handlePost);

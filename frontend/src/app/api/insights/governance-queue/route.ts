@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { governanceQueueRequestSchema, inspectGovernanceQueue } from "@/server/research/governance-queue";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const limited = checkRateLimit(request, { namespace: "governance-queue:read", limit: 20, windowMs: 60_000 });
   if (limited) return limited;
   const parsed = governanceQueueRequestSchema.safeParse(await request.json().catch(() => ({})));
@@ -14,3 +15,5 @@ export async function POST(request: Request) {
   const status = result.state === "provider_error" || result.state === "malformed" ? 502 : result.state === "uninitialized" ? 503 : 200;
   return NextResponse.json(result, { status });
 }
+
+export const POST = withWorkbenchMetrics("governance-queue", handlePost);

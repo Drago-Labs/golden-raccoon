@@ -53,7 +53,7 @@ export function SnapshotDiff(props: {
           </select>
         </label>
       </div>
-      <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-foreground/15">
+      <div tabIndex={0} role="region" aria-label="Snapshot difference" className="w-full max-w-full overflow-x-auto rounded-2xl border border-foreground/15">
         <table aria-label="Snapshot diff" className="w-full min-w-[18rem] border-collapse text-left text-sm">
           <thead className="bg-foreground/5">
             <tr>

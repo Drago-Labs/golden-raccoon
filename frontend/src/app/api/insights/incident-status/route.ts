@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { INCIDENT_LIMITS, IncidentError } from "@/server/research/incident-status/schema";
 import { analyseIncidentStatus } from "@/server/research/incident-status/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Ephemeral incident-status analysis.
@@ -11,7 +12,7 @@ import { checkRateLimit } from "@/server/security/rateLimit";
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "incident-status", limit: 30, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -51,3 +52,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "incident_status_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("incident-status", handlePost);

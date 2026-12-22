@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState, type FormEvent } from "react";
+import { WorkbenchEvidenceDownload } from "@/components/WorkbenchEvidenceDownload";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
 import type { VestingUnlockReport } from "@/server/research/vesting-unlock/schema";
 import { CoveragePanel, TrancheTable, UnlockTimeline } from "./TrancheViews";
@@ -8,7 +9,7 @@ import { CoveragePanel, TrancheTable, UnlockTimeline } from "./TrancheViews";
 type FetchState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "ready"; report: VestingUnlockReport }
+  | { status: "ready"; report: VestingUnlockReport; input: unknown }
   | { status: "error"; code: string; message: string };
 
 /**
@@ -62,17 +63,19 @@ function WorkbenchSession({
 
       setState({ status: "loading" });
 
+      const input = {
+        network,
+        chainFamily,
+        displayTimeZone,
+        ...(beneficiary.trim() ? { beneficiary: beneficiary.trim() } : {}),
+        sources: [{ kind: sourceKind, id: sourceId.trim(), network }],
+      };
+
       fetch(endpoint, {
         method: "POST",
         cache: "no-store",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          network,
-          chainFamily,
-          displayTimeZone,
-          ...(beneficiary.trim() ? { beneficiary: beneficiary.trim() } : {}),
-          sources: [{ kind: sourceKind, id: sourceId.trim(), network }],
-        }),
+        body: JSON.stringify(input),
       })
         .then(async (response) => {
           const body = await response.json();
@@ -97,7 +100,7 @@ function WorkbenchSession({
             return;
           }
 
-          setState({ status: "ready", report: body.report });
+          setState({ status: "ready", report: body.report, input });
         })
         .catch(() => {
           if (requestGeneration !== generation.current) return;
@@ -109,6 +112,7 @@ function WorkbenchSession({
 
   return (
     <div className="flex flex-col gap-6">
+      {state.status === "ready" && <WorkbenchEvidenceDownload workbench="vesting-unlock" input={state.input} result={state.report} />}
       <form aria-label="Vesting unlock sources" className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/4 p-4" onSubmit={analyse}>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm">

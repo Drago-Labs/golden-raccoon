@@ -212,3 +212,9 @@ Key variables:
 ## License
 
 [MIT](LICENSE) © 2026 Drago Labs
+
+### Workbench controls
+
+Apply `db/migrations/0002_workbench_changes.sql` to a shared Postgres database. Set `WORKBENCH_DATABASE_URL` to that database and configure `WORKBENCH_OPERATOR_TOKEN` with a secret of at least 24 bytes. In **Operations → Workbench controls**, enter the token, load the current states, select a workbench and save its new state with a reason. New requests read the saved state. Disabled API requests receive HTTP 503 with `workbench_disabled`. The recent changes list shows the stored state changes and their reasons.
+
+With no workbench database configured, workbenches keep their existing enabled state. If a configured database becomes unavailable, requests to workbenches receive an unavailable response until it recovers.

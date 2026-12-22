@@ -5,13 +5,14 @@ import {
   TX_PRECONDITIONS_LIMITS,
   TxPreconditionsError,
 } from "@/server/research/tx-preconditions";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
 /** Read-only precondition explainer. The handler never signs or submits. */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "tx-preconditions", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -47,3 +48,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "tx_preconditions_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("tx-preconditions", handlePost);

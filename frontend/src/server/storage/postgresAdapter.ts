@@ -1,8 +1,10 @@
+import type { ResearchRun, ScheduledWorkbench } from "@/server/research/scheduled-watchlist/model";
 /**
  * Postgres adapter for the V3 alert engine. Optional: when a connection
  * string (SUPABASE_DB_URL, POSTGRES_URL, or DATABASE_URL) is present and
  * `pg` is installed, the alert storage functions dual-write rows to the
- * Postgres tables defined in `frontend/src/server/storage/schema.sql`.
+ * Postgres tables defined in `db/migrations` and snapshotted in
+ * `frontend/src/server/storage/schema.sql`.
  *
  * Design notes:
  *  - Reads stay in-memory so existing synchronous callers (routes,
@@ -19,10 +21,10 @@
  *  - If the very first connection attempt fails the cached `connectPromise`
  *    is reset so the next write can retry instead of being permanently
  *    silenced.
- *  - `applySchema()` runs `schema.sql` once at boot so the SQL tables are
- *    physically present in the database, satisfying the audit
- *    requirement that "the added SQL tables are connected to the storage
- *    implementation". All statements in the schema are `IF NOT EXISTS`.
+ *  - `applySchema()` runs the adapter snapshot `schema.sql` once at boot so
+ *    the SQL tables are physically present. Canonical versioned migrations
+ *    live in `db/migrations` and are applied with `scripts/migrate.mjs`.
+ *    All statements in the snapshot are `IF NOT EXISTS`.
  *
  * This file does not assume `pg` is present. If the dependency is not
  * installed we fall back to a "schema connection string detected but no
@@ -41,12 +43,16 @@ import type {
   ChainFamily,
   DiscoveryClassification,
   NotificationPreferences,
+  RecommendationRecord,
   TransactionLifecycleEvent,
   TransactionLifecycleStatus,
   TransactionRecord,
+  UserApprovalRecord,
+  UserRule,
   WatchlistEntry,
   WatchlistScanRun,
 } from "@/server/types";
+import { isStellarAddress } from "@/lib/chainIdentity";
 
 type MaybePgPool = {
   query(text: string, values?: unknown[]): Promise<{ rows: unknown[]; rowCount: number }>;
@@ -539,6 +545,53 @@ class PostgresStorageAdapter {
     }
   }
 
+  async readOwnedWatchlistResearch(id: string, wallet: string): Promise<WatchlistEntry | undefined> {
+    if (!this.pool) throw new Error("Watchlist storage is unavailable");
+    await this.mirrorQueue;
+    const { rows } = await this.pool.query(
+      "SELECT * FROM watchlist_entries WHERE id = $1 AND lower(wallet_address) = lower($2)",
+      [id, wallet],
+    );
+    return rows[0] ? mapWatchlistEntryRow(rows[0] as Record<string, unknown>) : undefined;
+  }
+
+  async changeWatchlistResearch(id: string, wallet: string, selection: ScheduledWorkbench[], nextAt: string) {
+    if (!this.pool) throw new Error("Watchlist storage is unavailable");
+    await this.mirrorQueue;
+    const { rows } = await this.pool.query(
+      `UPDATE watchlist_entries
+       SET research_workbenches = $3::jsonb, research_next_at = $4
+       WHERE id = $1 AND lower(wallet_address) = lower($2)
+       RETURNING *`,
+      [id, wallet, JSON.stringify(selection), selection.length ? nextAt : null],
+    );
+    return rows[0] ? mapWatchlistEntryRow(rows[0] as Record<string, unknown>) : undefined;
+  }
+
+  async claimWatchlistResearch(now: string, lease: string, limit: number): Promise<WatchlistEntry[]> {
+    if (!this.pool) throw new Error("Watchlist storage is unavailable");
+    const { rows } = await this.pool.query(
+      `WITH due AS (
+         SELECT id FROM watchlist_entries WHERE research_next_at <= $1
+         ORDER BY research_next_at, id LIMIT $3 FOR UPDATE SKIP LOCKED
+       )
+       UPDATE watchlist_entries AS entry SET research_next_at = $2
+       FROM due WHERE entry.id = due.id RETURNING entry.*`,
+      [now, lease, limit],
+    );
+    return rows.map((row) => mapWatchlistEntryRow(row as Record<string, unknown>));
+  }
+
+  async finishWatchlistResearch(id: string, lease: string, nextAt: string, history: ResearchRun[]) {
+    if (!this.pool) throw new Error("Watchlist storage is unavailable");
+    const { rowCount } = await this.pool.query(
+      `UPDATE watchlist_entries SET research_next_at = $3, research_history = $4::jsonb
+       WHERE id = $1 AND research_next_at = $2`,
+      [id, lease, nextAt, JSON.stringify(history)],
+    );
+    return rowCount === 1;
+  }
+
   private async doRemoveMirrorWatchlistEntry(id: string): Promise<void> {
     if (!this.pool) return;
     try {
@@ -757,6 +810,189 @@ class PostgresStorageAdapter {
     await this.enqueueMirror(() => this.doMirrorWatchlistScanRun(run));
   }
 
+  async mirrorRecommendation(record: RecommendationRecord): Promise<void> {
+    if (!this.connectionString || !(await this.ensurePool())) return;
+    await this.enqueueMirror(() => this.doMirrorRecommendation(record));
+  }
+
+  async mirrorApproval(record: UserApprovalRecord): Promise<void> {
+    if (!this.connectionString || !(await this.ensurePool())) return;
+    await this.enqueueMirror(() => this.doMirrorApproval(record));
+  }
+
+  async mirrorUserRule(rule: UserRule): Promise<void> {
+    if (!this.connectionString || !(await this.ensurePool())) return;
+    await this.enqueueMirror(() => this.doMirrorUserRule(rule));
+  }
+
+  async flushMirrors(): Promise<void> {
+    await this.mirrorQueue;
+  }
+
+  private async doMirrorRecommendation(record: RecommendationRecord): Promise<void> {
+    if (!this.pool) return;
+    try {
+      const walletAddress = canonicalWalletAddress(record.walletAddress);
+      const chainFamily = inferChainFamily(walletAddress);
+      await this.pool.query(
+        `INSERT INTO recommendations (
+           id, run_id, wallet_address, chain_family, network, action,
+           decision_score, confidence, summary, created_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT (id) DO UPDATE SET
+           run_id = EXCLUDED.run_id,
+           wallet_address = EXCLUDED.wallet_address,
+           chain_family = EXCLUDED.chain_family,
+           network = EXCLUDED.network,
+           action = EXCLUDED.action,
+           decision_score = EXCLUDED.decision_score,
+           confidence = EXCLUDED.confidence,
+           summary = EXCLUDED.summary`,
+        [
+          record.id,
+          record.runId ?? null,
+          walletAddress,
+          chainFamily,
+          inferNetwork(walletAddress, chainFamily),
+          record.action,
+          record.decisionScore,
+          record.confidence,
+          record.summary,
+          record.createdAt,
+        ],
+      );
+      this.mirrorSuccessCount += 1;
+    } catch (error) {
+      this.mirrorFailureCount += 1;
+      this.lastError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  private async doMirrorApproval(record: UserApprovalRecord): Promise<void> {
+    if (!this.pool) return;
+    try {
+      const walletAddress = canonicalWalletAddress(record.walletAddress);
+      const chainFamily = inferChainFamily(walletAddress, record.txHash, record.network);
+      await this.pool.query(
+        `INSERT INTO approvals (
+           id, wallet_address, decision_id, tx_hash, chain_family, network,
+           action, asset, value_usd, status, auto_executed, created_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         ON CONFLICT (id) DO UPDATE SET
+           wallet_address = EXCLUDED.wallet_address,
+           decision_id = EXCLUDED.decision_id,
+           tx_hash = EXCLUDED.tx_hash,
+           chain_family = EXCLUDED.chain_family,
+           network = EXCLUDED.network,
+           action = EXCLUDED.action,
+           asset = EXCLUDED.asset,
+           value_usd = EXCLUDED.value_usd,
+           status = EXCLUDED.status,
+           auto_executed = EXCLUDED.auto_executed`,
+        [
+          record.id,
+          walletAddress,
+          record.decisionId ?? null,
+          record.txHash,
+          chainFamily,
+          record.network ?? inferNetwork(walletAddress, chainFamily),
+          record.action ?? null,
+          record.asset ?? null,
+          record.valueUsd ?? null,
+          record.status,
+          record.autoExecuted,
+          record.createdAt,
+        ],
+      );
+      this.mirrorSuccessCount += 1;
+    } catch (error) {
+      this.mirrorFailureCount += 1;
+      this.lastError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  private async doMirrorUserRule(rule: UserRule): Promise<void> {
+    if (!this.pool) return;
+    try {
+      const walletAddress = canonicalWalletAddress(rule.walletAddress);
+      const chainFamily = inferChainFamily(walletAddress);
+      const network = inferNetwork(walletAddress, chainFamily);
+      const updated = await this.pool.query(
+        `UPDATE user_rules SET
+           chain_family = $2,
+           network = $3,
+           max_risk_score = $4,
+           max_trade_percent = $5,
+           max_meme_exposure_percent = $6,
+           max_daily_transaction_value_usd = $7,
+           max_slippage_bps = $8,
+           min_stable_reserve_percent = $9,
+           allowed_chains = $10::jsonb,
+           blocked_tokens = $11::jsonb,
+           blocked_issuers = $12::jsonb,
+           blocked_categories = $13::jsonb,
+           allowed_actions = $14::jsonb,
+           auto_execute = false,
+           version = $15,
+           created_at = $16
+         WHERE wallet_address = $1
+            OR (wallet_address LIKE '0x%' AND lower(wallet_address) = lower($1))`,
+        [
+          walletAddress,
+          chainFamily,
+          network,
+          rule.maxRiskScore,
+          rule.maxTradePercent,
+          rule.maxMemeExposurePercent,
+          rule.maxDailyTransactionValueUsd ?? 1000,
+          rule.maxSlippageBps ?? 100,
+          rule.minStableReservePercent ?? null,
+          JSON.stringify(rule.allowedChains ?? []),
+          JSON.stringify(blockedAssetsFor(rule)),
+          JSON.stringify(rule.blockedIssuers ?? []),
+          JSON.stringify(rule.blockedCategories ?? []),
+          JSON.stringify(rule.allowedActions ?? []),
+          rule.version ?? 1,
+          rule.createdAt,
+        ],
+      );
+
+      if ((updated.rowCount ?? 0) === 0) {
+        await this.pool.query(
+          `INSERT INTO user_rules (
+             wallet_address, chain_family, network, max_risk_score, max_trade_percent,
+             max_meme_exposure_percent, max_daily_transaction_value_usd, max_slippage_bps,
+             min_stable_reserve_percent, allowed_chains, blocked_tokens, blocked_issuers,
+             blocked_categories, allowed_actions, auto_execute, version, created_at
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13::jsonb,$14::jsonb,false,$15,$16)`,
+          [
+            walletAddress,
+            chainFamily,
+            network,
+            rule.maxRiskScore,
+            rule.maxTradePercent,
+            rule.maxMemeExposurePercent,
+            rule.maxDailyTransactionValueUsd ?? 1000,
+            rule.maxSlippageBps ?? 100,
+            rule.minStableReservePercent ?? null,
+            JSON.stringify(rule.allowedChains ?? []),
+            JSON.stringify(blockedAssetsFor(rule)),
+            JSON.stringify(rule.blockedIssuers ?? []),
+            JSON.stringify(rule.blockedCategories ?? []),
+            JSON.stringify(rule.allowedActions ?? []),
+            rule.version ?? 1,
+            rule.createdAt,
+          ],
+        );
+      }
+
+      this.mirrorSuccessCount += 1;
+    } catch (error) {
+      this.mirrorFailureCount += 1;
+      this.lastError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
   async updateMirrorWatchlistEntryLatestScan(entryId: string, update: PersistedWatchlistEntryLatestScan): Promise<void> {
     if (!this.connectionString || !(await this.ensurePool())) return;
     await this.enqueueMirror(() => this.doUpdateMirrorWatchlistEntryLatestScan(entryId, update));
@@ -822,6 +1058,112 @@ class PostgresStorageAdapter {
       const mapped = mapWatchlistScanRunRow(row);
       const existing = store.find((run) => run.id === mapped.id);
 
+      if (existing) {
+        onSkip();
+        continue;
+      }
+      store.push(mapped);
+      hydrationCount += 1;
+    }
+
+    return hydrationCount;
+  }
+
+  async hydrateDecisionTables(target: {
+    recommendations: RecommendationRecord[];
+    approvals: UserApprovalRecord[];
+    userRules: UserRule[];
+  }): Promise<{ hydrated: number; skipped: number }> {
+    if (!this.connectionString || !(await this.ensurePool())) {
+      return { hydrated: 0, skipped: 0 };
+    }
+    return (await this.enqueueMirror(() => this.doHydrateDecisionTables(target))) ?? { hydrated: 0, skipped: 0 };
+  }
+
+  private async doHydrateDecisionTables(target: {
+    recommendations: RecommendationRecord[];
+    approvals: UserApprovalRecord[];
+    userRules: UserRule[];
+  }): Promise<{ hydrated: number; skipped: number }> {
+    if (!this.pool) return { hydrated: 0, skipped: 0 };
+
+    let hydrated = 0;
+    let skipped = 0;
+
+    hydrated += await this.mergeRecommendationsFromPostgres(target.recommendations, () => skipped++);
+    hydrated += await this.mergeApprovalsFromPostgres(target.approvals, () => skipped++);
+    hydrated += await this.mergeUserRulesFromPostgres(target.userRules, () => skipped++);
+
+    return { hydrated, skipped };
+  }
+
+  private async mergeRecommendationsFromPostgres(
+    store: RecommendationRecord[],
+    onSkip: () => void,
+  ): Promise<number> {
+    if (!this.pool) return 0;
+    const result = await this.pool.query("SELECT * FROM recommendations ORDER BY created_at ASC");
+    let hydrationCount = 0;
+
+    for (const row of result.rows as Array<Record<string, unknown>>) {
+      const mapped = mapRecommendationRow(row);
+      if (!mapped.id) {
+        onSkip();
+        continue;
+      }
+      const existing = store.find((entry) => entry.id === mapped.id);
+      if (existing) {
+        onSkip();
+        continue;
+      }
+      store.push(mapped);
+      hydrationCount += 1;
+    }
+
+    return hydrationCount;
+  }
+
+  private async mergeApprovalsFromPostgres(
+    store: UserApprovalRecord[],
+    onSkip: () => void,
+  ): Promise<number> {
+    if (!this.pool) return 0;
+    const result = await this.pool.query("SELECT * FROM approvals ORDER BY created_at ASC");
+    let hydrationCount = 0;
+
+    for (const row of result.rows as Array<Record<string, unknown>>) {
+      const mapped = mapApprovalRow(row);
+      if (!mapped.id) {
+        onSkip();
+        continue;
+      }
+      const existing = store.find((entry) => entry.id === mapped.id);
+      if (existing) {
+        onSkip();
+        continue;
+      }
+      store.push(mapped);
+      hydrationCount += 1;
+    }
+
+    return hydrationCount;
+  }
+
+  private async mergeUserRulesFromPostgres(
+    store: UserRule[],
+    onSkip: () => void,
+  ): Promise<number> {
+    if (!this.pool) return 0;
+    const result = await this.pool.query("SELECT * FROM user_rules ORDER BY created_at ASC");
+    let hydrationCount = 0;
+
+    for (const row of result.rows as Array<Record<string, unknown>>) {
+      const mapped = mapUserRuleRow(row);
+      if (!mapped.walletAddress) {
+        onSkip();
+        continue;
+      }
+      const existing = store.find((entry) => walletsMatch(entry.walletAddress, mapped.walletAddress));
       if (existing) {
         onSkip();
         continue;
@@ -1304,6 +1646,98 @@ function toJson(value: unknown): unknown {
   return value;
 }
 
+function asStringArray(value: unknown): string[] {
+  const parsed = toJson(value);
+  return Array.isArray(parsed) ? parsed.map((item) => String(item)) : [];
+}
+
+export function canonicalWalletAddress(walletAddress: string): string {
+  const trimmed = walletAddress.trim();
+  return trimmed.startsWith("0x") ? trimmed.toLowerCase() : trimmed;
+}
+
+export function walletsMatch(left: string, right: string): boolean {
+  const a = left.trim();
+  const b = right.trim();
+  if (a.startsWith("0x") || b.startsWith("0x")) {
+    return a.toLowerCase() === b.toLowerCase();
+  }
+  return a === b;
+}
+
+function inferChainFamily(walletAddress: string, txHash?: string, network?: string): "evm" | "stellar" {
+  if (isStellarAddress(walletAddress)) return "stellar";
+  if (txHash && !txHash.startsWith("0x") && /^[0-9A-Fa-f]{64}$/.test(txHash)) return "stellar";
+  if (network && network.toLowerCase().includes("stellar")) return "stellar";
+  return "evm";
+}
+
+function inferNetwork(walletAddress: string, chainFamily: "evm" | "stellar"): string {
+  if (chainFamily === "stellar" || isStellarAddress(walletAddress)) return "stellar-testnet";
+  return "legacy-evm";
+}
+
+function blockedAssetsFor(rule: UserRule): string[] {
+  const extra = rule as UserRule & { blockedAssets?: string[] };
+  if (Array.isArray(rule.blockedTokens) && rule.blockedTokens.length > 0) return rule.blockedTokens;
+  if (Array.isArray(extra.blockedAssets)) return extra.blockedAssets;
+  return rule.blockedTokens ?? [];
+}
+
+function mapRecommendationRow(row: Record<string, unknown>): RecommendationRecord {
+  const walletAddress = typeof row.wallet_address === "string" ? canonicalWalletAddress(row.wallet_address) : "";
+  return {
+    id: typeof row.id === "string" ? row.id : String(row.id ?? ""),
+    runId: typeof row.run_id === "string" ? row.run_id : undefined,
+    walletAddress,
+    action: (typeof row.action === "string" ? row.action : "manual_review") as RecommendationRecord["action"],
+    decisionScore: Math.round(toNumber(row.decision_score)),
+    confidence: toNumber(row.confidence),
+    summary: typeof row.summary === "string" ? row.summary : "",
+    createdAt: toIso(row.created_at),
+  };
+}
+
+function mapApprovalRow(row: Record<string, unknown>): UserApprovalRecord {
+  const walletAddress = typeof row.wallet_address === "string" ? canonicalWalletAddress(row.wallet_address) : "";
+  return {
+    id: typeof row.id === "string" ? row.id : String(row.id ?? ""),
+    walletAddress,
+    decisionId: typeof row.decision_id === "string" ? row.decision_id : undefined,
+    txHash: typeof row.tx_hash === "string" ? row.tx_hash : "",
+    network: typeof row.network === "string" ? row.network : undefined,
+    action: typeof row.action === "string" ? (row.action as UserApprovalRecord["action"]) : undefined,
+    asset: typeof row.asset === "string" ? row.asset : undefined,
+    valueUsd: row.value_usd == null ? undefined : toNumber(row.value_usd),
+    status: row.status === "pending" ? "pending" : "confirmed",
+    autoExecuted: false,
+    createdAt: toIso(row.created_at),
+  };
+}
+
+function mapUserRuleRow(row: Record<string, unknown>): UserRule {
+  const walletAddress = typeof row.wallet_address === "string" ? canonicalWalletAddress(row.wallet_address) : "";
+  const blockedTokens = asStringArray(row.blocked_tokens);
+  return {
+    walletAddress,
+    maxRiskScore: Math.round(toNumber(row.max_risk_score)),
+    maxTradePercent: toNumber(row.max_trade_percent),
+    maxMemeExposurePercent: toNumber(row.max_meme_exposure_percent),
+    maxDailyTransactionValueUsd: row.max_daily_transaction_value_usd == null ? undefined : toNumber(row.max_daily_transaction_value_usd),
+    maxSlippageBps: row.max_slippage_bps == null ? undefined : Math.round(toNumber(row.max_slippage_bps)),
+    minStableReservePercent: row.min_stable_reserve_percent == null ? undefined : toNumber(row.min_stable_reserve_percent),
+    allowedChains: asStringArray(row.allowed_chains),
+    blockedTokens,
+    blockedIssuers: asStringArray(row.blocked_issuers),
+    blockedCategories: asStringArray(row.blocked_categories),
+    allowedActions: asStringArray(row.allowed_actions) as UserRule["allowedActions"],
+    autoExecute: false,
+    version: row.version == null ? 1 : Math.round(toNumber(row.version)) || 1,
+    createdAt: toIso(row.created_at),
+    blockedAssets: blockedTokens,
+  } as UserRule;
+}
+
 function mapAlertRuleRow(row: Record<string, unknown>): AlertRule {
   return {
     id: typeof row.id === "string" ? row.id : "",
@@ -1381,6 +1815,9 @@ function mapWatchlistEntryRow(row: Record<string, unknown>): WatchlistEntry {
     ),
     latestStatus: typeof row.latest_status === "string" ? (row.latest_status as WatchlistScanRun["status"]) : undefined,
     successfulScanRunIds: undefined,
+    researchWorkbenches: Array.isArray(row.research_workbenches) ? row.research_workbenches : [],
+    researchNextAt: row.research_next_at ? toIso(row.research_next_at) : undefined,
+    researchHistory: Array.isArray(row.research_history) ? row.research_history : [],
   };
 }
 
@@ -1442,6 +1879,9 @@ export const __rowMappers = {
   delivery: mapAlertDeliveryRow,
   watchlistEntry: mapWatchlistEntryRow,
   watchlistScanRun: mapWatchlistScanRunRow,
+  recommendation: mapRecommendationRow,
+  approval: mapApprovalRow,
+  userRule: mapUserRuleRow,
 };
 
 let adapterSingleton: PostgresStorageAdapter | null = null;
@@ -1450,6 +1890,15 @@ export function getPostgresStorageAdapter(): PostgresStorageAdapter {
   if (!adapterSingleton) adapterSingleton = new PostgresStorageAdapter();
 
   return adapterSingleton;
+}
+
+export function resetPostgresStorageAdapterForTests() {
+  adapterSingleton = null;
+  loadedPgModule = undefined;
+}
+
+export async function flushPostgresStorageMirrors(): Promise<void> {
+  await getPostgresStorageAdapter().flushMirrors();
 }
 
 
@@ -1596,6 +2045,18 @@ export function mirrorWatchlistEntryDeletion(id: string): void {
 
 export function mirrorWatchlistScanRunWrite(run: WatchlistScanRun): void {
   void getPostgresStorageAdapter().mirrorWatchlistScanRun(run);
+}
+
+export function mirrorRecommendationWrite(record: RecommendationRecord): void {
+  void getPostgresStorageAdapter().mirrorRecommendation(record);
+}
+
+export function mirrorApprovalWrite(record: UserApprovalRecord): void {
+  void getPostgresStorageAdapter().mirrorApproval(record);
+}
+
+export function mirrorUserRuleWrite(rule: UserRule): void {
+  void getPostgresStorageAdapter().mirrorUserRule(rule);
 }
 
 export function mirrorWatchlistEntryLatestScanUpdate(entryId: string, update: {

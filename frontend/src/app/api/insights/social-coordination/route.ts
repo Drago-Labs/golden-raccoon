@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { COORDINATION_LIMITS, CoordinationError } from "@/server/research/social-coordination/schema";
 import { analyseCoordination } from "@/server/research/social-coordination/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Stateless coordination analysis.
@@ -13,7 +14,7 @@ import { checkRateLimit } from "@/server/security/rateLimit";
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "social-coordination", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -53,3 +54,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "coordination_analysis_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("social-coordination", handlePost);

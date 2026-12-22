@@ -33,7 +33,7 @@ export function CostTimeline({ timeline }: { timeline: TimelinePoint[] }) {
   }
 
   return (
-    <div data-testid="cost-timeline" className="overflow-x-auto">
+    <div tabIndex={0} role="region" aria-label="Fee cost timeline" data-testid="cost-timeline" className="overflow-x-auto">
       <table className="w-full min-w-[30rem] border-collapse text-left text-sm">
         <caption className="sr-only">Observed fees per period, per asset</caption>
         <thead>

@@ -5,11 +5,12 @@ import {
   DelegateParticipationError,
   readDelegateParticipation,
 } from "@/server/research/delegate-participation";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 const headers = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const limited = checkRateLimit(request, { namespace: "delegate-participation", limit: 10, windowMs: 60_000 });
   if (limited) return limited;
 
@@ -43,3 +44,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withWorkbenchMetrics("delegate-participation", handlePost);

@@ -25,6 +25,7 @@ const triggerDirection: Record<AlertTriggerType, AlertObservationDirection> = {
   stellar_trustline: "high_is_bad",
   stellar_contract_ttl: "high_is_bad",
   rpc_degradation: "high_is_bad",
+  workbench_finding_changed: "high_is_bad",
 };
 
 export function getAlertTriggerDirection(trigger: AlertTriggerType): AlertObservationDirection {

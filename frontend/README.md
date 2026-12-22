@@ -107,12 +107,13 @@ Paid Deep Scan should unlock:
 
 ## Supabase Migration
 
-The canonical V1 schema is `frontend/src/server/storage/schema.sql`.
+Apply schema changes from `db/migrations/` with `node scripts/migrate.mjs`.
+`frontend/src/server/storage/schema.sql` is the adapter expected-schema snapshot used by the drift check.
 
 Local or remote application steps:
 
-1. Open the Supabase project SQL editor or connect with the Supabase CLI.
-2. Run the full contents of `frontend/src/server/storage/schema.sql`.
+1. Set `DATABASE_URL` to the target Postgres database.
+2. From the repository root, run `node scripts/migrate.mjs`.
 3. Confirm these tables exist: `wallets`, `agent_runs`, `agent_results`, `recommendations`, `user_rules`, `approvals`, `transactions`, `x402_payment_receipts`, `token_identities`, `source_snapshots`.
 4. Add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to server-only env.
 5. Run `npm run deploy:check` from the repository root.
@@ -149,3 +150,33 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+### Scheduled watchlist research
+
+On the Watchlist page, expand Scheduled research for a classic Stellar asset
+and select holder distribution, issuance ledger, or both. The next scheduled
+run records a baseline. Later results show what changed from the last
+successful check for each workbench.
+
+Set a random `CRON_SECRET` in the deployment environment. The Vercel job
+invokes `GET /api/cron/watchlist-research` at 03:00 UTC. Self-hosted schedulers
+can invoke that route with `Authorization: Bearer <CRON_SECRET>`.
+Enable Postgres for production so schedules, leases and history survive
+restarts. The job processes up to six due assets per invocation in oldest-due
+order. Extra due assets remain eligible for the next invocation. Each asset
+keeps its 14 latest runs.
+
+### Insights JavaScript budgets
+
+The mobile Playwright CI job checks every workbench against
+`e2e/fixtures/insights-budgets.json`. Each route counts the distinct Next
+JavaScript resources referenced by its initial HTML, compressed individually
+with Node gzip. Report-only chunks fetched after interaction are outside this
+measurement. The initial limits are the measured production sizes plus 2%,
+rounded up to the next KiB.
+
+Run the budget suite with the production fixture build:
+
+```sh
+CI=true npm run test:e2e -- e2e/specs/insights-budgets.spec.ts --project=chromium-mobile
+```

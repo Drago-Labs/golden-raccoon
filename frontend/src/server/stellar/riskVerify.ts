@@ -2,7 +2,8 @@ import "server-only";
 
 import { rpc, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { createStellarRpcServer } from "@/server/stellar/client";
-import { readRiskRecord } from "@/server/stellar/riskRegistry";
+import { readRegistryEvidence, readRiskRecord } from "@/server/stellar/riskRegistry";
+import { normalizeDigestHex } from "@/lib/stellar/evidenceDigest";
 import type { StellarNetworkId } from "@/lib/stellar/config";
 
 export type VerifyStage =
@@ -27,6 +28,11 @@ export type VerifyOutcome = {
   onchainReportHash?: string;
   localReportHash?: string;
   hashMatch?: boolean;
+  /** Evidence digest stored by the registry for the current record version. */
+  onchainEvidenceDigest?: string;
+  localEvidenceDigest?: string;
+  /** Undefined when either side is unavailable (e.g. a registry without evidence digests). */
+  evidenceDigestMatch?: boolean;
   detail: string;
 };
 
@@ -178,6 +184,8 @@ function buildSuccessDetail(
   events: VerifyOutcome["events"],
   hashMatch: boolean | undefined,
   txHash: string,
+  evidenceDigestMatch?: boolean,
+  localEvidenceDigest?: string,
 ): string {
   const parts: string[] = ["Transaction confirmed in ledger " + result.ledger + "."];
 
@@ -195,6 +203,14 @@ function buildSuccessDetail(
     parts.push("Could not compare onchain report hash.");
   }
 
+  if (evidenceDigestMatch === true) {
+    parts.push("Onchain evidence digest matches the local evidence bundle.");
+  } else if (evidenceDigestMatch === false) {
+    parts.push("WARNING: Onchain evidence digest does NOT match the local evidence bundle.");
+  } else if (localEvidenceDigest) {
+    parts.push("No onchain evidence digest was found to compare.");
+  }
+
   parts.push("Transaction hash: " + txHash + ".");
 
   return parts.join(" ");
@@ -208,7 +224,9 @@ async function pollToTerminal(
   hash: string,
   localReportHash?: string,
   assetKey?: string,
+  localEvidenceDigestInput?: string,
 ): Promise<VerifyOutcome> {
+  const localEvidenceDigest = normalizeDigestHex(localEvidenceDigestInput) ?? undefined;
   const { network, server } = createStellarRpcServer(networkId);
 
   for (let attempt = 0; attempt < MAX_POLLS; attempt++) {
@@ -278,6 +296,22 @@ async function pollToTerminal(
         }
       }
 
+      // Read the evidence link to compare the digest computed before signing
+      let onchainEvidenceDigest: string | undefined;
+      let evidenceDigestMatch: boolean | undefined;
+
+      if (assetKey && localEvidenceDigest) {
+        try {
+          const registryEvidence = await readRegistryEvidence(network.id as StellarNetworkId, assetKey);
+          onchainEvidenceDigest = normalizeDigestHex(registryEvidence.evidence?.evidence_digest) ?? undefined;
+          if (onchainEvidenceDigest) {
+            evidenceDigestMatch = onchainEvidenceDigest === localEvidenceDigest;
+          }
+        } catch {
+          onchainEvidenceDigest = undefined;
+        }
+      }
+
       return {
         stage: "success",
         network: network.id,
@@ -287,7 +321,10 @@ async function pollToTerminal(
         onchainReportHash,
         localReportHash,
         hashMatch,
-        detail: buildSuccessDetail(successResult, events, hashMatch, txHashHex),
+        onchainEvidenceDigest,
+        localEvidenceDigest,
+        evidenceDigestMatch,
+        detail: buildSuccessDetail(successResult, events, hashMatch, txHashHex, evidenceDigestMatch, localEvidenceDigest),
       };
     }
 
@@ -315,7 +352,8 @@ export async function verifyRiskPublication(
   options?: {
     localReportHash?: string;
     assetKey?: string;
+    localEvidenceDigest?: string;
   },
 ): Promise<VerifyOutcome> {
-  return pollToTerminal(networkId, hash, options?.localReportHash, options?.assetKey);
+  return pollToTerminal(networkId, hash, options?.localReportHash, options?.assetKey, options?.localEvidenceDigest);
 }

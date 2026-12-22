@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { SIGNING_LIMITS, SigningInspectorError } from "@/server/research/signing-inspector/schema";
 import { inspectSigningPayload } from "@/server/research/signing-inspector/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Stateless offline decoding of an unsigned payload.
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "signing-inspector", limit: 30, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -56,3 +57,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "signing_inspection_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("signing-inspector", handlePost);

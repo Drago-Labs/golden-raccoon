@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { DATA_ENTRY_LIMITS, DataEntryError, inspectDataEntries } from "@/server/research/account-data-entries";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
 /** Read-only data-entry inspection. The handler never writes an entry. */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "account-data-entries", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -40,3 +41,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "account_data_entries_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("account-data-entries", handlePost);

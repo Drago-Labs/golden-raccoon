@@ -45,3 +45,25 @@ export {
   type SpecParam,
   type ContractFunctionSpec,
 } from "./spec";
+
+export {
+  toHexQuantity,
+  encodeAddressArg,
+  encodeUint256Arg,
+  decodeAddress,
+  decodeUint,
+} from "./evmAbi";
+
+export {
+  EvmRpcError,
+  defineEvmRpcError,
+  createJsonRpcRequester,
+  ethCallOrNull,
+  ethBlockNumber,
+  ethBlockHash,
+  EvmFeatureError,
+  defineEvmFeatureError,
+  type EvmRpcErrorKind,
+  type EvmRpcErrorConstructor,
+  type JsonRpcRequester,
+} from "./evmRpc";

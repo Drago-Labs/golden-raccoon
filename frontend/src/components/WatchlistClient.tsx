@@ -2,6 +2,104 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import {
+  scheduledWorkbenches,
+  type ResearchMetric, type ResearchRun, type ScheduledWorkbench,
+} from "@/server/research/scheduled-watchlist/model";
+
+const researchLabels: Record<ScheduledWorkbench, string> = {
+  "stellar-holders": "Holder distribution",
+  "issuance-ledger": "Issuance ledger",
+};
+
+function formatResearchMetric(metric: ResearchMetric | null) {
+  if (!metric) return "—";
+  return [String(metric.value), metric.unit].filter(Boolean).join(" ");
+}
+
+export function WatchlistResearch({ entryId }: { entryId: string }) {
+  const [workbenches, setWorkbenches] = useState<ScheduledWorkbench[]>([]);
+  const [history, setHistory] = useState<ResearchRun[]>([]);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const endpoint = `/api/watchlist/${encodeURIComponent(entryId)}/research`;
+
+  async function update(method: "GET" | "PUT") {
+    setBusy(true);
+    setStatus("");
+    try {
+      const response = await fetch(endpoint, method === "GET" ? undefined : {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workbenches }),
+      });
+      if (!response.ok) throw new Error("Request failed");
+      const result: { workbenches: ScheduledWorkbench[]; history: ResearchRun[] } = await response.json();
+      setWorkbenches(result.workbenches);
+      setHistory(result.history);
+      setReady(true);
+      if (method === "PUT") setStatus("Research schedule saved.");
+    } catch {
+      setStatus("Research schedule is unavailable. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="mb-3 rounded border border-slate-800 p-3"
+      onToggle={(event) => { if (event.currentTarget.open && !ready && !busy) void update("GET"); }}>
+      <summary className="cursor-pointer text-sm font-medium">Scheduled research</summary>
+      {ready && (
+        <form className="mt-2 space-y-2" onSubmit={(event) => { event.preventDefault(); void update("PUT"); }}>
+          <fieldset disabled={busy} className="space-y-1 text-sm">
+            <legend className="mb-1">Daily workbench checks</legend>
+            {scheduledWorkbenches.map((workbench) => (
+              <label key={workbench} className="flex items-center gap-2">
+                <input type="checkbox" checked={workbenches.includes(workbench)}
+                  onChange={(event) => setWorkbenches((current) => event.target.checked
+                    ? [...current, workbench] : current.filter((selected) => selected !== workbench))} />
+                {researchLabels[workbench]}
+              </label>
+            ))}
+          </fieldset>
+          <button className="rounded border border-slate-600 px-2 py-1 text-sm" type="submit" disabled={busy}>
+            Save schedule
+          </button>
+        </form>
+      )}
+      <p role="status" className="mt-1 text-sm text-slate-400">{busy ? "Loading…" : status}</p>
+      {ready && (history.length ? (
+        <ol className="mt-3 space-y-2 text-sm">
+          {history.map((run) => (
+            <li key={run.scannedAt}>
+              <time dateTime={run.scannedAt}>{new Date(run.scannedAt).toLocaleString()}</time>
+              <ul className="ml-3 space-y-1">
+                {run.checks.map((check) => (
+                  <li key={check.workbench}>
+                    <span className="font-medium">{researchLabels[check.workbench]}</span>
+                    {check.status === "unavailable" ? <span> · Unavailable</span> : (
+                      <ul className="ml-3">
+                        {check.changes.length ? check.changes.map(({ key, before, after }) => (
+                          <li key={key}><strong>{after?.label ?? before?.label}</strong> {formatResearchMetric(before)} → {formatResearchMetric(after)}</li>
+                        )) : <li className="text-slate-400">No changes recorded</li>}
+                        {Object.entries(check.metrics).map(([key, metric]) => (
+                          <li key={key} className="text-slate-400">{metric.label} · {formatResearchMetric(metric)}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      ) : <p className="mt-2 text-sm text-slate-400">No scheduled runs yet.</p>)}
+    </details>
+  );
+}
+
 
 export function WatchlistAddForm({ wallet }: { wallet: string }) {
   const [error, setError] = useState<string | null>(null);

@@ -5,13 +5,14 @@ import {
   Sep41ConformanceError,
   inspectSep41Conformance,
 } from "@/server/research/sep41-conformance";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
 /** Read-only SEP-41 conformance report. Never writes or sends authenticated requests. */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, {
     namespace: "sep41-conformance",
     limit: 12,
@@ -56,3 +57,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "sep41_conformance_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("sep41-conformance", handlePost);

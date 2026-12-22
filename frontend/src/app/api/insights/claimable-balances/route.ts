@@ -3,8 +3,9 @@ import { claimableRequestSchema, exploreClaimableBalances } from "@/server/resea
 import { resolveWalletSession } from "@/server/security/walletSession";
 import { evaluateCapability } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const limited = checkRateLimit(request, { namespace: "claimable-balances:read", limit: 20, windowMs: 60_000 }); if (limited) return limited;
   const parsed = claimableRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid_request", details: parsed.error.flatten() }, { status: 400 });
@@ -15,3 +16,5 @@ export async function POST(request: Request) {
   const result = await exploreClaimableBalances({ ...parsed.data, walletAddress });
   return NextResponse.json(result, { status: result.state === "unavailable" ? 503 : 200, headers: result.state === "unavailable" ? { "Retry-After": "15" } : undefined });
 }
+
+export const POST = withWorkbenchMetrics("claimable-balances", handlePost);

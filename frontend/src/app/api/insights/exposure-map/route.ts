@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { EXPOSURE_LIMITS, ExposureMapError } from "@/server/research/exposure-map/schema";
 import { buildExposureMap } from "@/server/research/exposure-map/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only analysis endpoint.
@@ -13,7 +14,7 @@ import { checkRateLimit } from "@/server/security/rateLimit";
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "exposure-map", limit: 30, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -58,3 +59,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "exposure_map_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("exposure-map", handlePost);

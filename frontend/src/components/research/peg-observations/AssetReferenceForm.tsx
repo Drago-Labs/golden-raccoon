@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useResearchMessages } from "@/i18n/research/client";
+import { pegObservationsMessages } from "@/i18n/research/catalogues/peg-observations";
 
 export type DeclarationDraft = {
   chainId: string;
@@ -25,6 +27,7 @@ export function AssetReferenceForm({
   busy: boolean;
   onDeclare: (draft: DeclarationDraft) => void;
 }) {
+  const t = useResearchMessages(pegObservationsMessages);
   const chainFieldId = useId();
   const symbolFieldId = useId();
   const issuerFieldId = useId();
@@ -47,17 +50,17 @@ export function AssetReferenceForm({
     event.preventDefault();
 
     if (!draft.chainId.trim() || !draft.symbol.trim()) {
-      setError("Network and symbol are both required to identify the asset.");
+      setError(t("form.errorIdentity"));
       return;
     }
 
     if (!draft.referenceCurrency.trim()) {
-      setError("A reference currency is required. This feature does not assume US dollars.");
+      setError(t("form.errorReferenceCurrency"));
       return;
     }
 
     if (!/^\d+(\.\d+)?$/.test(draft.targetValue.trim())) {
-      setError("A target value is required, as a non-negative decimal. It is not assumed to be 1.");
+      setError(t("form.errorTargetValue"));
       return;
     }
 
@@ -69,27 +72,27 @@ export function AssetReferenceForm({
     <form onSubmit={submit} className="space-y-3" aria-describedby={error ? errorId : undefined}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <label htmlFor={chainFieldId} className="block text-xs text-subtle">Network</label>
+          <label htmlFor={chainFieldId} className="block text-xs text-subtle">{t("form.network")}</label>
           <input
             id={chainFieldId}
             value={draft.chainId}
             onChange={(event) => setDraft((current) => ({ ...current, chainId: event.target.value }))}
-            placeholder="stellar-pubnet"
+            placeholder={t("form.networkPlaceholder")}
             className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-3 py-2 text-sm"
           />
         </div>
         <div>
-          <label htmlFor={symbolFieldId} className="block text-xs text-subtle">Symbol</label>
+          <label htmlFor={symbolFieldId} className="block text-xs text-subtle">{t("form.symbol")}</label>
           <input
             id={symbolFieldId}
             value={draft.symbol}
             onChange={(event) => setDraft((current) => ({ ...current, symbol: event.target.value }))}
-            placeholder="EURC"
+            placeholder={t("form.symbolPlaceholder")}
             className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-3 py-2 text-sm"
           />
         </div>
         <div>
-          <label htmlFor={issuerFieldId} className="block text-xs text-subtle">Issuer or contract (optional)</label>
+          <label htmlFor={issuerFieldId} className="block text-xs text-subtle">{t("form.issuer")}</label>
           <input
             id={issuerFieldId}
             value={draft.issuer}
@@ -98,17 +101,17 @@ export function AssetReferenceForm({
           />
         </div>
         <div>
-          <label htmlFor={currencyFieldId} className="block text-xs text-subtle">Reference currency</label>
+          <label htmlFor={currencyFieldId} className="block text-xs text-subtle">{t("form.referenceCurrency")}</label>
           <input
             id={currencyFieldId}
             value={draft.referenceCurrency}
             onChange={(event) => setDraft((current) => ({ ...current, referenceCurrency: event.target.value }))}
-            placeholder="EUR"
+            placeholder={t("form.referenceCurrencyPlaceholder")}
             className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-3 py-2 text-sm"
           />
         </div>
         <div>
-          <label htmlFor={targetFieldId} className="block text-xs text-subtle">Target value per unit</label>
+          <label htmlFor={targetFieldId} className="block text-xs text-subtle">{t("form.targetValue")}</label>
           <input
             id={targetFieldId}
             value={draft.targetValue}
@@ -119,7 +122,7 @@ export function AssetReferenceForm({
           />
         </div>
         <div>
-          <label htmlFor={provenanceFieldId} className="block text-xs text-subtle">Where this target comes from</label>
+          <label htmlFor={provenanceFieldId} className="block text-xs text-subtle">{t("form.provenance")}</label>
           <select
             id={provenanceFieldId}
             value={draft.provenance}
@@ -128,10 +131,10 @@ export function AssetReferenceForm({
             }
             className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-3 py-2 text-sm"
           >
-            <option value="issuer_disclosure">Issuer disclosure</option>
-            <option value="prospectus">Prospectus</option>
-            <option value="protocol_documentation">Protocol documentation</option>
-            <option value="operator_declared">Operator declared</option>
+            <option value="issuer_disclosure">{t("provenance.issuer_disclosure")}</option>
+            <option value="prospectus">{t("provenance.prospectus")}</option>
+            <option value="protocol_documentation">{t("provenance.protocol_documentation")}</option>
+            <option value="operator_declared">{t("provenance.operator_declared")}</option>
           </select>
         </div>
       </div>
@@ -147,11 +150,10 @@ export function AssetReferenceForm({
         disabled={busy}
         className="inline-flex h-11 items-center rounded-full border border-[var(--color-border-strong)] px-5 text-sm font-semibold transition hover:bg-white/5 disabled:opacity-50"
       >
-        {busy ? "Analysing…" : "Declare peg and analyse"}
+        {busy ? t("form.submitting") : t("form.submit")}
       </button>
       <p className="text-xs text-subtle">
-        A stable-sounding symbol is not a declaration. An asset with no declared peg is listed as undefined rather than
-        measured against an assumed one-dollar target.
+        {t("form.hint")}
       </p>
     </form>
   );

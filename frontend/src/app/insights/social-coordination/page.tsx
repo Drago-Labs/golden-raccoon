@@ -1,40 +1,29 @@
-import Link from "next/link";
 import { SocialPatternWorkbench } from "@/components/research/social-coordination/SocialPatternWorkbench";
+import { WorkbenchPage } from "@/components/research/_kit/WorkbenchPage";
+import { socialCoordinationMessages } from "@/i18n/research/catalogues/social-coordination";
+import { researchMessages } from "@/i18n/research/core";
+import { requestLocale } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
-  title: "Social pattern workbench",
-  description: "Inspect whether a social spike is repeated messages from a small group, with published thresholds.",
-};
+export async function generateMetadata() {
+  const { locale } = await requestLocale();
+  const t = researchMessages(socialCoordinationMessages, locale);
+
+  return { title: t("page.title"), description: t("page.description") };
+}
 
 export default async function SocialCoordinationPage({
   searchParams,
 }: {
   searchParams: Promise<{ account?: string; network?: string }>;
 }) {
-  const params = await searchParams;
+  const [params, { locale }] = await Promise.all([searchParams, requestLocale()]);
+  const t = researchMessages(socialCoordinationMessages, locale);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-12">
-      <header className="flex flex-col gap-2">
-        <p className="text-xs uppercase tracking-[0.18em] text-subtle">Golden Raccoon · Insights</p>
-        <h1 className="text-3xl font-semibold">Social pattern workbench</h1>
-        <p className="max-w-3xl text-sm text-muted">
-          An aggregate social signal cannot tell you whether a spike is a hundred people reacting or four accounts posting
-          the same sentence twenty-five times. This workbench measures repetition, synchronization and participation
-          concentration in observations you supply, publishes the threshold behind every flag, and states plainly what
-          each measurement does not establish. It never calls an account a bot, never identifies anyone, and changes no
-          social score.
-        </p>
-        <p className="text-xs text-subtle">
-          <Link href="/dashboard" className="underline underline-offset-2">
-            Back to dashboard
-          </Link>
-        </p>
-      </header>
-
+    <WorkbenchPage locale={locale} title={t("page.title")} intro={t("page.intro")}>
       <SocialPatternWorkbench account={params.account ?? null} network={params.network ?? null} />
-    </main>
+    </WorkbenchPage>
   );
 }

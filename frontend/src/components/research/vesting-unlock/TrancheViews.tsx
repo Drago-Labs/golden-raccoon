@@ -121,7 +121,7 @@ export function UnlockTimeline({ report }: { report: VestingUnlockReport }) {
   }
 
   return (
-    <div data-testid="unlock-timeline" className="overflow-x-auto">
+    <div data-testid="unlock-timeline" tabIndex={0} role="region" aria-label="Unlock timeline" className="overflow-x-auto">
       <table className="w-full min-w-[28rem] border-collapse text-left text-sm">
         <caption className="sr-only">Unlock amounts grouped by day</caption>
         <thead>

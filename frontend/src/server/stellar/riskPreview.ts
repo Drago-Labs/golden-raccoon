@@ -1,8 +1,8 @@
 import "server-only";
 
-import { Address, BASE_FEE, Contract, SorobanDataBuilder, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
+import { BASE_FEE, SorobanDataBuilder, TransactionBuilder } from "@stellar/stellar-sdk";
 import { createStellarRpcServer } from "@/server/stellar/client";
-import { canonicalReportJson, sha256Bytes, getRiskRegistryContractId } from "@/server/stellar/riskRegistry";
+import { buildRiskPublicationOperation } from "@/server/stellar/riskRegistry";
 import type { StellarNetworkId } from "@/lib/stellar/config";
 
 export type RiskPublicationPreview = {
@@ -14,6 +14,12 @@ export type RiskPublicationPreview = {
   assetId: string;
   reportHash: string;
   reportJson: string;
+  /** Hex SHA-256 of the canonical evidence bundle. */
+  evidenceDigest: string;
+  /** Canonical evidence bundle; its UTF-8 bytes hash to `evidenceDigest`. */
+  evidenceBundleJson: string;
+  /** False when the deployed registry predates evidence digests and the legacy call is used. */
+  evidenceDigestOnChain: boolean;
   expiresAt: number;
   fee: number;
   footprint: {
@@ -35,6 +41,7 @@ export async function getRiskPublicationPreview(
     assetKey: string;
     assetLabel: string;
     score: number;
+    confidenceBps?: number;
     verdict: string;
     evidenceUri: string;
     updatedAt: number;
@@ -44,31 +51,9 @@ export async function getRiskPublicationPreview(
   const { network, server } = createStellarRpcServer(networkId);
   if (!network) throw new Error("Unsupported Stellar network: " + networkId);
 
-  const contractId = getRiskRegistryContractId(networkId);
-  if (!contractId) throw new Error("Risk registry is not deployed for " + networkId + ".");
-
-  const registry = new Contract(contractId);
   const source = await server.getAccount(publication.publisher);
-  const reportJson = canonicalReportJson(publication.report);
-  if (Buffer.byteLength(reportJson, "utf8") > 100_000) {
-    throw new Error("Risk report payload exceeds 100KB limit.");
-  }
-
-  const assetId = sha256Bytes(network.id + ":" + publication.assetKey);
-  const reportHash = sha256Bytes(reportJson);
-
-  const operation = registry.call(
-    "publish_risk",
-    new Address(publication.publisher).toScVal(),
-    nativeToScVal(assetId),
-    nativeToScVal(network.shortName, { type: "symbol" }),
-    nativeToScVal(publication.assetLabel),
-    nativeToScVal(publication.score, { type: "u32" }),
-    nativeToScVal(publication.verdict.slice(0, 32), { type: "symbol" }),
-    nativeToScVal(reportHash),
-    nativeToScVal(publication.evidenceUri),
-    nativeToScVal(publication.updatedAt, { type: "u64" }),
-  );
+  const built = await buildRiskPublicationOperation(networkId, publication);
+  const { operation, contractId, assetId, reportHash, reportJson } = built;
 
   // Build the transaction
   const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: network.networkPassphrase })
@@ -106,9 +91,12 @@ export async function getRiskPublicationPreview(
     networkPassphrase: network.networkPassphrase,
     contractId,
     publisher: publication.publisher,
-    assetId: Buffer.from(assetId).toString("hex"),
-    reportHash: Buffer.from(reportHash).toString("hex"),
+    assetId,
+    reportHash,
     reportJson,
+    evidenceDigest: built.evidenceDigest,
+    evidenceBundleJson: built.evidenceBundleJson,
+    evidenceDigestOnChain: built.evidenceDigestOnChain,
     expiresAt: Date.now() + 120_000,
     fee: Number(prepared.fee),
     footprint: {

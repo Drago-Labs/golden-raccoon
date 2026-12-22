@@ -2,6 +2,8 @@
  * Hand-picked selectors for the read-only calls this feature needs.
  * Verified against `keccak256(signature)` rather than copied from memory.
  */
+import { decodeUint, encodeAddressArg } from "../_kit";
+
 export const SELECTORS = {
   name: "0x06fdde03",
   domainSeparator: "0x3644e515",
@@ -14,9 +16,7 @@ export const SELECTORS = {
 /** Canonical Permit2 deployment address, identical across every chain it is deployed on. */
 export const PERMIT2_ADDRESS = "0x000000000022D473030F116dDEE9F6B43aC78BA";
 
-export function encodeAddressArg(address: string): string {
-  return address.toLowerCase().replace(/^0x/, "").padStart(64, "0");
-}
+export { encodeAddressArg, decodeUint };
 
 export function encodeNonces(owner: string): string {
   return SELECTORS.nonces + encodeAddressArg(owner);
@@ -24,15 +24,6 @@ export function encodeNonces(owner: string): string {
 
 export function encodePermit2Allowance(owner: string, token: string, spender: string): string {
   return SELECTORS.permit2Allowance + encodeAddressArg(owner) + encodeAddressArg(token) + encodeAddressArg(spender);
-}
-
-export function decodeUint(word: string | null): bigint | null {
-  if (!word) return null;
-  try {
-    return BigInt(word);
-  } catch {
-    return null;
-  }
 }
 
 /** Decodes a standard ABI-encoded `string` return value: 32-byte offset, 32-byte length, then UTF-8 bytes. */

@@ -3,6 +3,7 @@ import { checkRateLimit } from '@/server/security/rateLimit';
 import { evaluateCapability } from '@/server/security/authz';
 import { resolveWalletSession } from '@/server/security/walletSession';
 import { ALLOCATION_LIMITS, AllocationDriftError, inspectAllocationDrift } from '@/server/research/allocation-drift';
+import { withWorkbenchMetrics } from '@/server/observability/workbenchMetrics';
 
 export const dynamic='force-dynamic';
 const headers={'cache-control':'no-store'};
@@ -29,7 +30,7 @@ function field(input:unknown,name:'walletAddress'|'network'):string|undefined {
   return typeof value==='string'?value:undefined;
 }
 
-export async function POST(request:NextRequest) {
+async function handlePost(request:NextRequest) {
   const limited=checkRateLimit(request,{namespace:'allocation-drift',limit:12,windowMs:60_000});
   if(limited) return limited;
   const bytes=await boundedBody(request);
@@ -57,3 +58,5 @@ export async function POST(request:NextRequest) {
     return NextResponse.json({error:'analysis_failed',message:'Allocation evidence could not be read.'},{status:500,headers});
   }
 }
+
+export const POST = withWorkbenchMetrics('allocation-drift', handlePost);
