@@ -1,0 +1,72 @@
+{
+  "symbol": "RAC",
+  "tokenAddress": "0x1111111111111111111111111111111111111111",
+  "chain": "base",
+  "normalizedInput": {
+    "query": "0x1111111111111111111111111111111111111111",
+    "chain": "base",
+    "contractAddress": "0x1111111111111111111111111111111111111111",
+    "symbol": "RAC",
+    "tokenName": "Raccoon",
+    "source": "contract_address"
+  },
+  "market": {
+    "liquidityUsd": 90000,
+    "volume24hUsd": 12000
+  },
+  "overallRiskScore": 61,
+  "opportunityScore": 39,
+  "verdict": "high_risk",
+  "summary": "Recorded RAC risk report for the comparison fixtures.",
+  "reasons": [
+    "Owner can mint new supply"
+  ],
+  "suggestedAction": {
+    "type": "hold",
+    "fromToken": "RAC",
+    "toToken": "USDC",
+    "percent": 0
+  },
+  "riskBreakdown": [],
+  "sources": [
+    {
+      "label": "GoPlus",
+      "status": "connected",
+      "detail": "Recorded"
+    }
+  ],
+  "scannedAt": "2026-12-01T12:00:09.000Z",
+  "riskReport": {
+    "id": "risk_fixture_rac",
+    "chain": "base",
+    "contractAddress": "0x1111111111111111111111111111111111111111",
+    "symbol": "RAC",
+    "tokenName": "Raccoon",
+    "buyRisk": 61,
+    "confidence": 0.7,
+    "verdict": "avoid",
+    "summary": "Recorded RAC risk report for the comparison fixtures.",
+    "topReasons": [
+      "Owner can mint new supply"
+    ],
+    "input": {
+      "query": "0x1111111111111111111111111111111111111111",
+      "chain": "base",
+      "contractAddress": "0x1111111111111111111111111111111111111111",
+      "symbol": "RAC",
+      "tokenName": "Raccoon",
+      "source": "contract_address"
+    },
+    "agentCards": [],
+    "sources": [
+      {
+        "label": "GoPlus",
+        "status": "connected",
+        "checkedAt": "2026-12-01T12:00:09.000Z",
+        "reliability": 0.9
+      }
+    ],
+    "missingData": [],
+    "createdAt": "2026-12-01T12:00:09.000Z"
+  }
+}

@@ -1,3 +1,4 @@
+-- Moved from frontend/src/server/storage/migrations/20260912_watchlist_collections.sql
 -- Issue #232: wallet-scoped watchlist collections, tags and saved views.
 --
 -- Additive only. No existing table is altered and no existing row is touched:
@@ -6,7 +7,6 @@
 --
 -- Safe to run repeatedly.
 
-begin;
 
 create table if not exists watchlist_collections (
   id text primary key,
@@ -83,4 +83,3 @@ create index if not exists watchlist_saved_views_owner_idx
 -- missing reference rather than deleted, so they can see that something they
 -- were tracking has gone. A cascading delete would make that gap invisible.
 
-commit;

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 const REFRESH_KEY = "golden-raccoon:offline-refresh-required";
 
 function getInitialOnlineState() {
-  if (typeof navigator === "undefined") return true;
+  if (typeof window === "undefined") return true;
   return navigator.onLine;
 }
 

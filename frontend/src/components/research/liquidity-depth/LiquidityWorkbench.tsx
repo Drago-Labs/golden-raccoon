@@ -1,12 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useMemo, useRef, useState } from "react";
+import { WorkbenchEvidenceDownload } from "@/components/WorkbenchEvidenceDownload";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
+import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { liquidityDepthMessages } from "@/i18n/research/catalogues/liquidity-depth";
 import { CoverageNotice } from "./CoverageNotice";
-import { DepthChart } from "./DepthChart";
 import { SizeLadder } from "./SizeLadder";
 import { VenueSelector } from "./VenueSelector";
 import type { LiquidityReport } from "@/server/research/liquidity-depth/schema";
+
+const DepthChart = dynamic(() => import("./DepthChart").then((module) => module.DepthChart), { ssr: false });
 
 type FetchState =
   | { status: "idle" }
@@ -55,6 +62,7 @@ function WorkbenchSession({
   input: LiquidityInput | null;
   endpoint: string;
 }) {
+  const t = useResearchMessages(liquidityDepthMessages);
   const [state, setState] = useState<FetchState>({ status: "idle" });
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
   const generation = useRef(0);
@@ -88,7 +96,7 @@ function WorkbenchSession({
           setState({
             status: "error",
             code: typeof payload?.error === "string" ? payload.error : "liquidity_analysis_failed",
-            message: typeof payload?.message === "string" ? payload.message : "The liquidity snapshot could not be analysed.",
+            message: typeof payload?.message === "string" ? payload.message : t("error.title"),
           });
           return;
         }
@@ -98,13 +106,13 @@ function WorkbenchSession({
       })
       .catch(() => {
         if (requestGeneration !== generation.current) return;
-        setState({ status: "error", code: "network_error", message: "The analysis request could not be completed." });
+        setState({ status: "error", code: "network_error", message: t("error.network") });
       });
 
     return () => {
       generation.current += 1;
     };
-  }, [endpoint, input, sessionKey]);
+  }, [endpoint, input, sessionKey, t]);
 
   const report = state.status === "ready" ? state.report : null;
 
@@ -115,11 +123,11 @@ function WorkbenchSession({
 
   const statusMessage =
     state.status === "loading"
-      ? "Analysing venue depth."
+      ? t("status.loading")
       : state.status === "error"
-        ? `Analysis failed: ${state.message}`
+        ? t("status.failed", { message: state.message })
         : report
-          ? `Analysis ready for ${report.venues.length} venue${report.venues.length === 1 ? "" : "s"}. Coverage is ${report.coverage.state}.`
+          ? t("status.ready", { count: report.venues.length, state: t(`coverageState.${report.coverage.state}`) })
           : "";
 
   return (
@@ -127,31 +135,23 @@ function WorkbenchSession({
       <LiveRegion message={statusMessage} />
 
       {state.status === "idle" ? (
-        <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-          No venue snapshot is loaded. Open this workbench from the token table to inspect visible depth and price impact
-          across trade sizes.
-        </p>
+        <WorkbenchEmpty>{t("state.idle")}</WorkbenchEmpty>
       ) : null}
 
       {state.status === "loading" ? (
-        <p role="status" className="rounded-xl border border-white/10 px-4 py-6 text-sm text-subtle">
-          Analysing venue depth…
-        </p>
+        <WorkbenchLoading>{t("state.loading")}</WorkbenchLoading>
       ) : null}
 
       {state.status === "error" ? (
-        <div role="alert" className="rounded-xl border border-red-300/35 bg-red-400/8 px-4 py-4 text-sm text-red-200">
-          <p className="font-semibold">The liquidity snapshot could not be analysed.</p>
-          <p className="mt-1 text-xs">{state.message}</p>
-          <p className="mt-1 font-mono text-[11px] opacity-80">{state.code}</p>
-        </div>
+        <WorkbenchError title={t("error.title")} message={state.message} code={state.code} />
       ) : null}
 
       {report ? (
         <>
+          <WorkbenchEvidenceDownload workbench="liquidity-depth" input={input} result={report} />
           <section aria-labelledby="liquidity-venues-heading">
             <h2 id="liquidity-venues-heading" className="text-sm font-semibold">
-              Venues ({report.venues.length})
+              {t("venues.heading", { count: report.venues.length })}
             </h2>
             <div className="mt-3">
               <VenueSelector venues={report.venues} selectedVenueId={selected?.venue.venueId ?? null} onSelect={setSelectedVenueId} />
@@ -166,7 +166,7 @@ function WorkbenchSession({
                 </h2>
                 <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
                   <div>
-                    <dt className="text-subtle">Pair</dt>
+                    <dt className="text-subtle">{t("snapshot.pair")}</dt>
                     <dd>
                       {selected.venue.base.symbol}/{selected.venue.quote.symbol}
                       <span className="block break-all font-mono text-[11px] text-subtle">
@@ -175,39 +175,39 @@ function WorkbenchSession({
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-subtle">Observed</dt>
+                    <dt className="text-subtle">{t("snapshot.observed")}</dt>
                     <dd>
                       {selected.venue.observedAt}
                       <span className="block text-subtle">
-                        {selected.venue.ledgerOrBlock ? `ledger/block ${selected.venue.ledgerOrBlock}` : "no ledger or block reported"}
+                        {selected.venue.ledgerOrBlock
+                          ? t("snapshot.ledgerOrBlock", { value: selected.venue.ledgerOrBlock })
+                          : t("snapshot.noLedgerOrBlock")}
                       </span>
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-subtle">Best visible price</dt>
-                    <dd className="tabular-nums">{selected.bestPrice ?? "Not derivable"}</dd>
+                    <dt className="text-subtle">{t("snapshot.bestPrice")}</dt>
+                    <dd className="tabular-nums">{selected.bestPrice ?? t("notDerivable")}</dd>
                   </div>
                   <div>
-                    <dt className="text-subtle">Visible depth</dt>
+                    <dt className="text-subtle">{t("snapshot.visibleDepth")}</dt>
                     <dd className="tabular-nums">
-                      {selected.visibleBaseDepth} {selected.venue.base.symbol} base units
+                      {t("snapshot.baseUnits", { amount: selected.visibleBaseDepth, symbol: selected.venue.base.symbol })}
                     </dd>
                   </div>
                 </dl>
               </section>
 
               <section aria-labelledby="liquidity-ladder-heading">
-                <h2 id="liquidity-ladder-heading" className="text-sm font-semibold">Capacity by trade size</h2>
+                <h2 id="liquidity-ladder-heading" className="text-sm font-semibold">{t("ladder.heading")}</h2>
                 <div className="mt-3">
                   <SizeLadder ladder={selected.ladder} base={selected.venue.base} quote={selected.venue.quote} />
                 </div>
               </section>
 
               <section aria-labelledby="liquidity-chart-heading">
-                <h2 id="liquidity-chart-heading" className="text-sm font-semibold">Depth curve</h2>
-                <p className="mt-1 text-xs text-subtle">
-                  Decorative. Every point plotted is a row in the table above.
-                </p>
+                <h2 id="liquidity-chart-heading" className="text-sm font-semibold">{t("chart.heading")}</h2>
+                <p className="mt-1 text-xs text-subtle">{t("chart.note")}</p>
                 <div className="mt-3">
                   <DepthChart levels={selected.levels} base={selected.venue.base} />
                 </div>

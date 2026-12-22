@@ -39,4 +39,6 @@ From `frontend/`:
 npx vitest run tests/features/research-kit
 ```
 
+Stellar-classic workbenches migrated onto the kit (account-*, balance-reconciliation, claimable-balances, clawback-history, stellar-holders, toml-health, tx-*, path-payment, sponsorship-map) should keep their feature tests passing unchanged.
+
 Stellar-classic workbenches migrated onto the kit should keep their feature tests passing unchanged. EVM workbenches (proxy-inspector, safe-inspector, permit-inspector, eoa-delegation, evm-lending-health, flash-loan-trace, merkle-claims, nft-metadata, source-bytecode, vault-accounting, and shared RPC clients such as lp-custody / allowance-inventory) should likewise keep existing tests green after dropping duplicated ABI/RPC helpers.

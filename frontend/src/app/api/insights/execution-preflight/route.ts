@@ -2,11 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { PREFLIGHT_LIMITS, PreflightError } from "@/server/research/execution-preflight/schema";
 import { analysePreflight } from "@/server/research/execution-preflight/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /** Read-only preflight budget. Never signs or submits. */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "execution-preflight", limit: 30, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -38,3 +39,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "preflight_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("execution-preflight", handlePost);

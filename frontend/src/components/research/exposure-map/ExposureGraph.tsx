@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { exposureMapMessages } from "@/i18n/research/catalogues/exposure-map";
 import { fromMicroUsd, type ExposureEdge, type ExposureNode } from "@/server/research/exposure-map/schema";
 
 const KIND_COLUMN: Record<ExposureNode["kind"], number> = {
@@ -22,6 +25,7 @@ const COLUMN_WIDTH = 230;
  * labelled so a cycle is visible without being counted.
  */
 export function ExposureGraph({ nodes, edges }: { nodes: ExposureNode[]; edges: ExposureEdge[] }) {
+  const t = useResearchMessages(exposureMapMessages);
   const layout = useMemo(() => {
     const columns = new Map<number, ExposureNode[]>();
 
@@ -50,11 +54,7 @@ export function ExposureGraph({ nodes, edges }: { nodes: ExposureNode[]; edges: 
   }, [nodes]);
 
   if (nodes.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        There is no exposure graph to draw.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("graph.empty")}</WorkbenchEmpty>;
   }
 
   return (
@@ -106,7 +106,7 @@ export function ExposureGraph({ nodes, edges }: { nodes: ExposureNode[]; edges: 
                 {node.label.length > 22 ? `${node.label.slice(0, 21)}…` : node.label}
               </text>
               <text x={position.x + 8} y={position.y + 12} fill="var(--color-fg-subtle)" className="text-[10px]">
-                {node.kind} · ${fromMicroUsd(node.totalMicroUsd).toLocaleString("en-US", { maximumFractionDigits: 2 })}
+                {t(`kind.${node.kind}`)} · ${fromMicroUsd(node.totalMicroUsd).toLocaleString("en-US", { maximumFractionDigits: 2 })}
               </text>
             </g>
           );

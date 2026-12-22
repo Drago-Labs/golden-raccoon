@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ComparisonError } from "@/server/research/report-comparison/schema";
 import { compareSnapshots } from "@/server/research/report-comparison/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Ephemeral comparison endpoint.
@@ -25,7 +26,7 @@ const STATUS_BY_CODE: Record<string, number> = {
   cross_network: 422,
 };
 
-export async function GET(request: NextRequest) {
+async function handleGet(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "report-comparison", limit: 30, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -50,3 +51,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "comparison_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const GET = withWorkbenchMetrics("report-comparison", handleGet);

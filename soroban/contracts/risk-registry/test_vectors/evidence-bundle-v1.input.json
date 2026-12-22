@@ -1,0 +1,31 @@
+{
+  "schema": "golden-raccoon.evidence-bundle.v1",
+  "reportHash": "5f2b1c0d9e8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c",
+  "network": "stellar-testnet",
+  "evidenceUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi",
+  "assetKey": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  "evidence": {
+    "sources": [
+      {
+        "url": "https://horizon-testnet.stellar.org/assets?asset_code=USDC",
+        "label": "Horizon asset record",
+        "fetchedAt": "2026-11-20T10:15:00.000Z",
+        "ok": true
+      },
+      {
+        "label": "Issuer stellar.toml — \"Centre\" café",
+        "url": "https://example.org/.well-known/stellar.toml",
+        "fetchedAt": "2026-11-20T10:15:02.000Z",
+        "ok": false,
+        "note": "line one\nline two"
+      }
+    ],
+    "missingData": [
+      { "field": "holders", "reason": "provider unavailable", "retryAfter": null }
+    ],
+    "analysisChecks": [
+      { "key": "liquidity", "status": "pass", "score": 12, "value": "1250000.5 USD" },
+      { "key": "issuer_flags", "status": "warning", "score": 0.42, "value": "auth_revocable ✓" }
+    ]
+  }
+}

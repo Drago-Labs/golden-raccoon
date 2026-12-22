@@ -1,12 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
+import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { pegObservationsMessages } from "@/i18n/research/catalogues/peg-observations";
 import { AssetReferenceForm, type DeclarationDraft } from "./AssetReferenceForm";
-import { DeviationChart } from "./DeviationChart";
 import { EpisodeTable } from "./EpisodeTable";
 import { ObservationCoverage } from "./ObservationCoverage";
 import type { PegReport } from "@/server/research/peg-observations/schema";
+
+const DeviationChart = dynamic(() => import("./DeviationChart").then((module) => module.DeviationChart), { ssr: false });
 
 type FetchState =
   | { status: "idle" }
@@ -60,6 +66,7 @@ function PegSession({
   initialInput: PegInput | null;
   endpoint: string;
 }) {
+  const t = useResearchMessages(pegObservationsMessages);
   const [state, setState] = useState<FetchState>({ status: "idle" });
   const [input, setInput] = useState<PegInput | null>(initialInput);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -94,7 +101,7 @@ function PegSession({
           setState({
             status: "error",
             code: typeof payload?.error === "string" ? payload.error : "peg_analysis_failed",
-            message: typeof payload?.message === "string" ? payload.message : "The observations could not be analysed.",
+            message: typeof payload?.message === "string" ? payload.message : t("error.title"),
           });
           return;
         }
@@ -104,13 +111,13 @@ function PegSession({
       })
       .catch(() => {
         if (requestGeneration !== generation.current) return;
-        setState({ status: "error", code: "network_error", message: "The analysis request could not be completed." });
+        setState({ status: "error", code: "network_error", message: t("error.network") });
       });
 
     return () => {
       generation.current += 1;
     };
-  }, [endpoint, input, sessionKey]);
+  }, [endpoint, input, sessionKey, t]);
 
   const report = state.status === "ready" ? state.report : null;
 
@@ -142,11 +149,15 @@ function PegSession({
 
   const statusMessage =
     state.status === "loading"
-      ? "Analysing peg observations."
+      ? t("status.loading")
       : state.status === "error"
-        ? `Analysis failed: ${state.message}`
+        ? t("status.failed", { message: state.message })
         : report
-          ? `Analysis ready. ${report.coverage.analysedAssetCount} of ${report.coverage.assetCount} assets analysed. Coverage is ${report.coverage.state}.`
+          ? t("status.ready", {
+              analysed: report.coverage.analysedAssetCount,
+              total: report.coverage.assetCount,
+              state: t(`reportCoverageState.${report.coverage.state}`),
+            })
           : "";
 
   return (
@@ -155,7 +166,7 @@ function PegSession({
 
       <section aria-labelledby="peg-declaration-heading" className="rounded-xl border border-white/10 p-4">
         <h2 id="peg-declaration-heading" className="text-sm font-semibold">
-          Declare a peg
+          {t("declaration.heading")}
         </h2>
         <div className="mt-3">
           <AssetReferenceForm busy={state.status === "loading"} onDeclare={declare} />
@@ -163,32 +174,23 @@ function PegSession({
       </section>
 
       {state.status === "idle" ? (
-        <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-          No observation series is loaded. Open this workspace from the portfolio card to inspect peg deviations over a
-          bounded window.
-        </p>
+        <WorkbenchEmpty>{t("state.idle")}</WorkbenchEmpty>
       ) : null}
 
       {state.status === "loading" ? (
-        <p role="status" className="rounded-xl border border-white/10 px-4 py-6 text-sm text-subtle">
-          Analysing peg observations…
-        </p>
+        <WorkbenchLoading>{t("state.loading")}</WorkbenchLoading>
       ) : null}
 
       {state.status === "error" ? (
-        <div role="alert" className="rounded-xl border border-red-300/35 bg-red-400/8 px-4 py-4 text-sm text-red-200">
-          <p className="font-semibold">The observations could not be analysed.</p>
-          <p className="mt-1 text-xs">{state.message}</p>
-          <p className="mt-1 font-mono text-[11px] opacity-80">{state.code}</p>
-        </div>
+        <WorkbenchError title={t("error.title")} message={state.message} code={state.code} />
       ) : null}
 
       {report ? (
         <>
           {report.assets.length > 1 ? (
             <section aria-labelledby="peg-asset-heading">
-              <h2 id="peg-asset-heading" className="text-sm font-semibold">Assets</h2>
-              <div role="radiogroup" aria-label="Asset" className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <h2 id="peg-asset-heading" className="text-sm font-semibold">{t("assets.heading")}</h2>
+              <div role="radiogroup" aria-label={t("assets.label")} className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {report.assets.map((asset) => {
                   const active = asset.definition.asset.identityKey === selected?.definition.asset.identityKey;
 
@@ -205,7 +207,10 @@ function PegSession({
                     >
                       <span className="block text-sm font-medium">{asset.definition.asset.symbol}</span>
                       <span className="mt-1 block text-xs text-subtle">
-                        Target {asset.definition.targetValue} {asset.definition.referenceCurrency}
+                        {t("assets.target", {
+                          target: asset.definition.targetValue,
+                          currency: asset.definition.referenceCurrency,
+                        })}
                       </span>
                     </button>
                   );
@@ -218,23 +223,33 @@ function PegSession({
             <>
               <section aria-labelledby="peg-definition-heading" className="rounded-xl border border-white/10 p-4">
                 <h2 id="peg-definition-heading" className="text-sm font-semibold">
-                  {selected.definition.asset.symbol} · target {selected.definition.targetValue}{" "}
-                  {selected.definition.referenceCurrency}
+                  {t("definition.heading", {
+                    symbol: selected.definition.asset.symbol,
+                    target: selected.definition.targetValue,
+                    currency: selected.definition.referenceCurrency,
+                  })}
                 </h2>
                 <p className="mt-1 break-all font-mono text-[11px] text-subtle">
                   {selected.definition.asset.identityKey}
                 </p>
                 <p className="mt-2 text-xs text-subtle">{selected.definition.note}</p>
                 <p className="mt-1 text-xs text-subtle">
-                  Window {report.windowStart} to {report.windowEnd} · threshold {report.thresholdBps} bps · worst observed{" "}
-                  {selected.worstDeviationBps === null ? "not derivable" : `${selected.worstDeviationBps} bps`}
+                  {t("definition.summary", {
+                    start: report.windowStart,
+                    end: report.windowEnd,
+                    threshold: report.thresholdBps,
+                    worst:
+                      selected.worstDeviationBps === null
+                        ? t("definition.worstNotDerivable")
+                        : t("bps", { bps: selected.worstDeviationBps }),
+                  })}
                 </p>
               </section>
 
               <section aria-labelledby="peg-chart-heading">
-                <h2 id="peg-chart-heading" className="text-sm font-semibold">Deviation over time</h2>
+                <h2 id="peg-chart-heading" className="text-sm font-semibold">{t("chart.heading")}</h2>
                 <p className="mt-1 text-xs text-subtle">
-                  Decorative. Lines break across unobserved intervals; every value appears in the tables below.
+                  {t("chart.note")}
                 </p>
                 <div className="mt-3">
                   <DeviationChart
@@ -246,26 +261,26 @@ function PegSession({
               </section>
 
               <section aria-labelledby="peg-episodes-heading">
-                <h2 id="peg-episodes-heading" className="text-sm font-semibold">Threshold episodes</h2>
+                <h2 id="peg-episodes-heading" className="text-sm font-semibold">{t("episodes.heading")}</h2>
                 <div className="mt-3">
                   <EpisodeTable episodes={selected.episodes} thresholdBps={report.thresholdBps} />
                 </div>
               </section>
 
               <section aria-labelledby="peg-observations-heading">
-                <h2 id="peg-observations-heading" className="text-sm font-semibold">Observations</h2>
+                <h2 id="peg-observations-heading" className="text-sm font-semibold">{t("observations.heading")}</h2>
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
                     <caption className="py-2 text-left text-xs text-subtle">
-                      Every observation in the window, including those that could not be converted.
+                      {t("observations.caption")}
                     </caption>
                     <thead>
                       <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-subtle">
-                        <th scope="col" className="py-2 pr-3">Observed at</th>
-                        <th scope="col" className="py-2 pr-3">Raw price</th>
-                        <th scope="col" className="py-2 pr-3">In {selected.definition.referenceCurrency}</th>
-                        <th scope="col" className="py-2 pr-3">Deviation</th>
-                        <th scope="col" className="py-2 pr-3">Source</th>
+                        <th scope="col" className="py-2 pr-3">{t("observations.observedAt")}</th>
+                        <th scope="col" className="py-2 pr-3">{t("observations.rawPrice")}</th>
+                        <th scope="col" className="py-2 pr-3">{t("observations.inCurrency", { currency: selected.definition.referenceCurrency })}</th>
+                        <th scope="col" className="py-2 pr-3">{t("observations.deviation")}</th>
+                        <th scope="col" className="py-2 pr-3">{t("observations.source")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -273,19 +288,19 @@ function PegSession({
                         <tr key={point.observedAt} className="border-b border-white/5 align-top">
                           <th scope="row" className="py-2 pr-3 font-medium">
                             {point.observedAt}
-                            {point.stale ? <span className="mt-1 block text-xs font-normal text-[#f2c86d]">stale</span> : null}
+                            {point.stale ? <span className="mt-1 block text-xs font-normal text-[#f2c86d]">{t("observations.stale")}</span> : null}
                           </th>
                           <td className="py-2 pr-3 text-xs tabular-nums">
                             {point.rawPrice} {point.rawCurrency}
                           </td>
                           <td className="py-2 pr-3 text-xs tabular-nums">
-                            {point.referencePrice ?? <span className="text-subtle">Not convertible</span>}
+                            {point.referencePrice ?? <span className="text-subtle">{t("observations.notConvertible")}</span>}
                           </td>
                           <td className="py-2 pr-3 text-xs tabular-nums">
                             {point.deviationBps === null ? (
-                              <span className="text-subtle">Not derivable</span>
+                              <span className="text-subtle">{t("notDerivable")}</span>
                             ) : (
-                              `${point.deviationBps} bps`
+                              t("bps", { bps: point.deviationBps })
                             )}
                           </td>
                           <td className="py-2 pr-3 text-xs">

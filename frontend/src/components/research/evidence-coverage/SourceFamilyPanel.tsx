@@ -1,6 +1,9 @@
 "use client";
 
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { evidenceCoverageMessages } from "@/i18n/research/catalogues/evidence-coverage";
 import type { SourceFamily, SourceObservation } from "@/server/research/evidence-coverage/schema";
 
 /**
@@ -17,6 +20,7 @@ export function SourceFamilyPanel({
   families: SourceFamily[];
   observations: SourceObservation[];
 }) {
+  const t = useResearchMessages(evidenceCoverageMessages);
   const ungrouped = [
     ...new Map(
       observations
@@ -28,18 +32,12 @@ export function SourceFamilyPanel({
   return (
     <section aria-labelledby="evidence-families-heading" className="space-y-4">
       <h3 id="evidence-families-heading" className="text-sm font-semibold">
-        Source families
+        {t("families.heading")}
       </h3>
-      <p className="text-xs text-subtle">
-        Families are declared, never guessed from a name. Observations inside one family count once, however many there
-        are.
-      </p>
+      <p className="text-xs text-subtle">{t("families.note")}</p>
 
       {families.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-white/15 px-4 py-4 text-xs text-subtle">
-          No source family was declared for this report. Every source is treated as standing alone, which neither borrows
-          nor lends corroboration.
-        </p>
+        <WorkbenchEmpty compact>{t("families.empty")}</WorkbenchEmpty>
       ) : (
         <ul className="space-y-2" data-testid="declared-families">
           {families.map((family) => (
@@ -47,9 +45,7 @@ export function SourceFamilyPanel({
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{family.label}</span>
                 <span className="font-mono text-[11px] text-subtle">{family.familyId}</span>
-                <StatusBadge tone="neutral">
-                  {family.memberLabels.length} member{family.memberLabels.length === 1 ? "" : "s"}
-                </StatusBadge>
+                <StatusBadge tone="neutral">{t("families.members", { count: family.memberLabels.length })}</StatusBadge>
               </span>
               <span className="mt-1 block text-subtle">{family.memberLabels.join(", ")}</span>
               <span className="mt-1 block text-subtle">{family.rationale}</span>
@@ -61,13 +57,11 @@ export function SourceFamilyPanel({
       {ungrouped.length > 0 ? (
         <div data-testid="ungrouped-sources">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-subtle">
-            Sources standing alone ({ungrouped.length})
+            {t("families.standingAlone", { count: ungrouped.length })}
           </h4>
           <ul className="mt-2 space-y-1 text-xs text-subtle">
             {ungrouped.map((observation) => (
-              <li key={observation.familyId}>
-                {observation.sourceLabel} — no family was declared for this source, so it is counted on its own.
-              </li>
+              <li key={observation.familyId}>{t("families.noFamily", { source: observation.sourceLabel })}</li>
             ))}
           </ul>
         </div>

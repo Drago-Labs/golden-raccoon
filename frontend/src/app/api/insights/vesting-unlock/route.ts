@@ -6,6 +6,7 @@ import {
   analyseVestingUnlocks,
   createProductionReader,
 } from "@/server/research/vesting-unlock";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only vesting / unlock workbench.
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "vesting-unlock", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -62,3 +63,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "vesting_unlock_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("vesting-unlock", handlePost);

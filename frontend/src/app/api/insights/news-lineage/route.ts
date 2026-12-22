@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { LINEAGE_LIMITS, LineageError } from "@/server/research/news-lineage/schema";
 import { analyseLineage } from "@/server/research/news-lineage/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Ephemeral lineage analysis.
@@ -12,7 +13,7 @@ import { checkRateLimit } from "@/server/security/rateLimit";
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "news-lineage", limit: 30, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -52,3 +53,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "lineage_analysis_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("news-lineage", handlePost);

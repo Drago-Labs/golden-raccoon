@@ -3,10 +3,11 @@ import { inspectVaultAccounting, vaultAccountingRequestSchema } from "@/server/r
 import { evaluateCapability } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { resolveWalletSession } from "@/server/security/walletSession";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const rateLimited = checkRateLimit(request, { namespace: "vault-accounting:read", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -33,3 +34,5 @@ export async function POST(request: Request) {
     headers: { "cache-control": "no-store" },
   });
 }
+
+export const POST = withWorkbenchMetrics("vault-accounting", handlePost);

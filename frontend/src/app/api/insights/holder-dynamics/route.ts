@@ -3,6 +3,7 @@ import { evaluateCapability } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { resolveWalletSession } from "@/server/security/walletSession";
 import { analyzeHolderDynamics, holderDynamicsRequestSchema, type SnapshotReader } from "@/server/research/holder-dynamics";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /** Fixture reader used when no live indexer is configured. */
 function fixtureReader(): SnapshotReader {
@@ -27,7 +28,7 @@ function fixtureReader(): SnapshotReader {
   };
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const limited = checkRateLimit(request, { namespace: "holder-dynamics:read", limit: 20, windowMs: 60_000 });
   if (limited) return limited;
   const parsed = holderDynamicsRequestSchema.safeParse(await request.json().catch(() => null));
@@ -43,3 +44,5 @@ export async function POST(request: Request) {
   const result = await analyzeHolderDynamics(parsed.data, fixtureReader());
   return NextResponse.json(result, { status: result.state === "unavailable" ? 503 : 200 });
 }
+
+export const POST = withWorkbenchMetrics("holder-dynamics", handlePost);

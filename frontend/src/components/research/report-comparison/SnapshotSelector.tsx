@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useResearchMessages } from "@/i18n/research/client";
+import { reportComparisonMessages } from "@/i18n/research/catalogues/report-comparison";
 
 /**
  * Two-snapshot selector.
@@ -20,6 +22,7 @@ export function SnapshotSelector({
   busy: boolean;
   onCompare: (leftId: string, rightId: string) => void;
 }) {
+  const t = useResearchMessages(reportComparisonMessages);
   const leftFieldId = useId();
   const rightFieldId = useId();
   const errorId = useId();
@@ -33,12 +36,12 @@ export function SnapshotSelector({
     const right = rightId.trim();
 
     if (!left || !right) {
-      setError("Enter both snapshot ids.");
+      setError(t("selector.missing"));
       return;
     }
 
     if (left === right) {
-      setError("Choose two different snapshots.");
+      setError(t("selector.same"));
       return;
     }
 
@@ -51,13 +54,13 @@ export function SnapshotSelector({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={leftFieldId} className="block text-xs text-subtle">
-            Earlier snapshot id
+            {t("selector.earlierId")}
           </label>
           <input
             id={leftFieldId}
             value={leftId}
             onChange={(event) => setLeftId(event.target.value)}
-            placeholder="snapshot_…"
+            placeholder={t("selector.placeholder")}
             autoComplete="off"
             spellCheck={false}
             className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-3 py-2 font-mono text-sm"
@@ -65,13 +68,13 @@ export function SnapshotSelector({
         </div>
         <div>
           <label htmlFor={rightFieldId} className="block text-xs text-subtle">
-            Later snapshot id
+            {t("selector.laterId")}
           </label>
           <input
             id={rightFieldId}
             value={rightId}
             onChange={(event) => setRightId(event.target.value)}
-            placeholder="snapshot_…"
+            placeholder={t("selector.placeholder")}
             autoComplete="off"
             spellCheck={false}
             className="mt-1 w-full rounded-lg border border-white/15 bg-transparent px-3 py-2 font-mono text-sm"
@@ -90,12 +93,9 @@ export function SnapshotSelector({
         disabled={busy}
         className="inline-flex h-11 items-center rounded-full border border-[var(--color-border-strong)] px-5 text-sm font-semibold transition hover:bg-white/5 disabled:opacity-50"
       >
-        {busy ? "Comparing…" : "Compare snapshots"}
+        {busy ? t("selector.comparing") : t("selector.compare")}
       </button>
-      <p className="text-xs text-subtle">
-        Ids are read once per comparison and never stored by this page. Comparison performs no snapshot write and cannot
-        extend an expiry or bypass a revocation.
-      </p>
+      <p className="text-xs text-subtle">{t("selector.note")}</p>
     </form>
   );
 }

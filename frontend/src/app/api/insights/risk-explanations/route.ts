@@ -5,6 +5,7 @@ import {
 } from "@/server/research/risk-explanations/schema";
 import { explainReport } from "@/server/research/risk-explanations/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Ephemeral analysis endpoint. The caller posts a report it already holds; the
@@ -13,7 +14,7 @@ import { checkRateLimit } from "@/server/security/rateLimit";
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "risk-explanations", limit: 30, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -67,3 +68,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "explanation_failed" }, { status: 500 });
   }
 }
+
+export const POST = withWorkbenchMetrics("risk-explanations", handlePost);

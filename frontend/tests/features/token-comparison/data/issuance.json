@@ -1,0 +1,77 @@
+{
+  "network": "stellar-testnet",
+  "assets": {
+    "USDC:GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU": {
+      "truncated": false,
+      "networkSupply": "1000.0000000",
+      "operations": [
+        {
+          "id": "1",
+          "pagingToken": "1",
+          "type": "payment",
+          "ledger": 990000,
+          "source_account": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+          "from": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+          "to": "GDKWN7TCZT2E6QGQYDGEWD2FLJEYWOXGX6AKBKT55Q6V6HIW76RPRMB7",
+          "amount": "100.0000000",
+          "asset_type": "credit_alphanum4",
+          "asset_code": "USDC",
+          "asset_issuer": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+          "transaction_hash": "hash1",
+          "created_at": "2026-12-01T06:00:00Z"
+        },
+        {
+          "id": "2",
+          "pagingToken": "2",
+          "type": "payment",
+          "ledger": 995000,
+          "source_account": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+          "from": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+          "to": "GADN7W4OPTBNTRM64GRJGNSXA2NWB5CVCRENCRFM44WKXPQO4WQCUB3W",
+          "amount": "50.0000000",
+          "asset_type": "credit_alphanum4",
+          "asset_code": "USDC",
+          "asset_issuer": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+          "transaction_hash": "hash2",
+          "created_at": "2026-12-01T06:00:00Z"
+        },
+        {
+          "id": "3",
+          "pagingToken": "3",
+          "type": "payment",
+          "ledger": 999000,
+          "source_account": "GDKU6WGUYCQHQHP6BMMAZY2ALM5JDAUE7JDEMP5DSJJPEAGFOFS7RQJH",
+          "from": "GDKU6WGUYCQHQHP6BMMAZY2ALM5JDAUE7JDEMP5DSJJPEAGFOFS7RQJH",
+          "to": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+          "amount": "30.0000000",
+          "asset_type": "credit_alphanum4",
+          "asset_code": "USDC",
+          "asset_issuer": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+          "transaction_hash": "hash3",
+          "created_at": "2026-12-01T06:00:00Z"
+        }
+      ]
+    },
+    "AQUA:GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE": {
+      "truncated": false,
+      "networkSupply": "500.0000000",
+      "operations": [
+        {
+          "id": "4",
+          "pagingToken": "4",
+          "type": "payment",
+          "ledger": 991000,
+          "source_account": "GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+          "from": "GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+          "to": "GADN7W4OPTBNTRM64GRJGNSXA2NWB5CVCRENCRFM44WKXPQO4WQCUB3W",
+          "amount": "20.0000000",
+          "asset_type": "credit_alphanum4",
+          "asset_code": "AQUA",
+          "asset_issuer": "GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+          "transaction_hash": "hash4",
+          "created_at": "2026-12-01T06:00:00Z"
+        }
+      ]
+    }
+  }
+}

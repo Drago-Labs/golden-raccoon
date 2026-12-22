@@ -8,6 +8,7 @@ const requiredRoutes = [
   "src/app/api/execute/submit/route.ts",
   "src/app/api/auto-mode/authorization/route.ts",
   "src/app/api/recovery/route.ts",
+  "src/app/api/ops/workbench-metrics/route.ts",
 ];
 
 const root = new URL("../", import.meta.url);

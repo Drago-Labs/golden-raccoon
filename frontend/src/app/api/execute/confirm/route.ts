@@ -6,6 +6,7 @@ import { checkRateLimit } from "@/server/security/rateLimit";
 import {
   createApprovalRecord,
   createTransactionRecord,
+  ensureStorageReady,
   getTransactionRecord,
 } from "@/server/storage";
 import { isTransactionHashForChain, getChainFamily } from "@/lib/chainIdentity";
@@ -156,6 +157,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  await ensureStorageReady();
   const rateLimited = checkRateLimit(request, { namespace: "execute:confirm", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -311,9 +313,8 @@ export async function POST(request: Request) {
     action: parsed.data.action,
     asset: parsed.data.asset ?? "Wallet approval",
     valueUsd: parsed.data.valueUsd ?? 0,
+    status: transaction.lifecycleStatus === "confirmed" ? "confirmed" : "pending",
   });
-  // Override the hard-coded "confirmed" status with the actual lifecycle
-  approval.status = transaction.lifecycleStatus === "confirmed" ? "confirmed" : "pending";
 
   return withCacheHeaders(NextResponse.json({
     ...parsed.data,

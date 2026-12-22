@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { RepoContinuityError, assertRepoName, measureRepositories, type RepoInput } from "@/server/research/repo-continuity/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "repo-continuity", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
   let body: unknown;
@@ -30,3 +31,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "repo_continuity_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("repo-continuity", handlePost);

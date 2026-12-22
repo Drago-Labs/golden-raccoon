@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { compareRpcConsistency, CONSISTENCY_LIMITS, isRpcConsistencyError } from "@/server/research/rpc-consistency";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only comparison of Horizon and Stellar RPC for one target.
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "rpc-consistency", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) return rateLimited;
@@ -67,3 +68,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "rpc_consistency_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("rpc-consistency", handlePost);

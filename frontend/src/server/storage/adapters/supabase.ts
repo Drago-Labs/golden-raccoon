@@ -19,6 +19,13 @@ import type { IStorageAdapter, AgentRunInsert, HealthProbeResult } from "./types
 import type { RiskSnapshotRecord } from "@/server/snapshots/schema";
 import { alertDeliveryToRow, rowToAlertDelivery } from "./types";
 import { wrapStorageAdapter } from "@/server/observability/tracing/spans";
+import {
+  CREATE_AGENT_RUN_RPC,
+  agentRunChildRows,
+  agentRunToRow,
+  rebuildAgentRunRecord,
+} from "@/server/storage/agentRunRecords";
+import type { WatchlistEntry } from "@/server/types";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -88,7 +95,7 @@ export class SupabaseStorageAdapter implements IStorageAdapter {
 
     const { data, error } = await query;
     if (error) throw new StorageError("listAgentRunRecords", error);
-    return (data ?? []).map(rowToAgentRun);
+    return this.hydrateAgentRuns(data ?? []);
   }
 
   async getAgentRunRecord(id: string): Promise<AgentRunRecord | null> {
@@ -99,23 +106,62 @@ export class SupabaseStorageAdapter implements IStorageAdapter {
       .maybeSingle();
 
     if (error) throw new StorageError("getAgentRunRecord", error);
-    return data ? rowToAgentRun(data) : null;
+    if (!data) return null;
+    const [record] = await this.hydrateAgentRuns([data]);
+    return record ?? null;
   }
 
   async createAgentRunRecord(record: AgentRunInsert): Promise<AgentRunRecord> {
     const row = agentRunToRow(record);
-    const { data, error } = await this.client
-      .from("agent_runs")
-      .insert(row)
-      .select()
-      .single();
+    const children = agentRunChildRows(record);
+    const { error } = await this.client.rpc(CREATE_AGENT_RUN_RPC, {
+      p_run: row,
+      p_results: children.results,
+      p_snapshots: children.snapshots,
+    });
 
     if (error) throw new StorageError("createAgentRunRecord", error);
-    return rowToAgentRun(data);
 
-    // TODO: In a full implementation, also insert agent_results rows
-    // and source_snapshots in a transaction. For V1 MVP, the JSONB
-    // fields on agent_runs carry the full result data.
+    const stored = await this.getAgentRunRecord(record.id);
+    if (!stored) {
+      throw new StorageError("createAgentRunRecord", "Inserted agent run could not be read back.");
+    }
+    return stored;
+  }
+
+  /**
+   * Rebuild AgentRunRecord from normalised child rows when they exist.
+   * Legacy JSONB-only runs still load through rebuildAgentRunRecord.
+   * Child-table read failures fall back to the parent JSONB payload so a
+   * pre-migration database remains readable.
+   */
+  private async hydrateAgentRuns(rows: AgentRunRow[]): Promise<AgentRunRecord[]> {
+    if (rows.length === 0) return [];
+
+    const ids = rows.map((row) => String(row.id ?? "")).filter(Boolean);
+    let resultRows: AgentRunRow[] = [];
+    let snapshotRows: AgentRunRow[] = [];
+
+    try {
+      const [resultsQuery, snapshotsQuery] = await Promise.all([
+        this.client.from("agent_results").select("*").in("run_id", ids),
+        this.client.from("source_snapshots").select("*").in("run_id", ids),
+      ]);
+      if (!resultsQuery.error) resultRows = (resultsQuery.data ?? []) as AgentRunRow[];
+      if (!snapshotsQuery.error) snapshotRows = (snapshotsQuery.data ?? []) as AgentRunRow[];
+    } catch {
+      // Keep the JSONB fallback path for deployments that have not applied
+      // the normalised tables yet.
+    }
+
+    return rows.map((row) => {
+      const runId = String(row.id ?? "");
+      return rebuildAgentRunRecord(
+        row,
+        resultRows.filter((result) => String(result.run_id ?? "") === runId),
+        snapshotRows.filter((snapshot) => String(snapshot.run_id ?? "") === runId),
+      );
+    });
   }
 
   // ─── Recommendations ─────────────────────────────────────────────
@@ -870,51 +916,6 @@ function riskSnapshotToRow(record: RiskSnapshotRecord): RiskSnapshotRow {
     created_at: record.createdAt,
     expires_at: record.expiresAt,
     revoked_at: record.revokedAt ?? null,
-  };
-}
-
-function rowToAgentRun(row: AgentRunRow): AgentRunRecord {
-  return {
-    id: String(row.id ?? ""),
-    walletAddress: String(row.wallet_address ?? ""),
-    mode: (row.mode as AgentRunRecord["mode"]) ?? undefined,
-    targetToken: row.target_token
-      ? (row.target_token as AgentRunRecord["targetToken"])
-      : undefined,
-    status: row.status as AgentRunRecord["status"],
-    recommendation: row.recommendation as AgentRunRecord["recommendation"],
-    decisionScore: Number(row.decision_score ?? 0),
-    confidence: Number(row.confidence ?? 0),
-    summary: String(row.summary ?? ""),
-    results: (row.input_snapshot as { resultSnapshots?: unknown[] })?.resultSnapshots as AgentRunRecord["results"] ?? [],
-    sourceStatuses: row.source_statuses as AgentRunRecord["sourceStatuses"] ?? [],
-    inputSnapshot: row.input_snapshot as Record<string, unknown> ?? {},
-    userAction: (row.user_action as AgentRunRecord["userAction"]) ?? "pending",
-    createdAt: String(row.created_at ?? new Date().toISOString()),
-  };
-}
-
-function agentRunToRow(record: AgentRunInsert): AgentRunRow {
-  return {
-    id: record.id,
-    wallet_address: record.walletAddress,
-    mode: record.mode ?? null,
-    target_symbol: record.targetToken?.symbol ?? null,
-    target_name: record.targetToken?.name ?? null,
-    target_address: record.targetToken?.tokenAddress ?? null,
-    target_chain: record.targetToken?.chain ?? null,
-    // Store the full target token object as JSONB for round-trip fidelity,
-    // while individual columns are available for queries and indexes.
-    target_token_data: record.targetToken ?? null,
-    input_snapshot: { ...record.inputSnapshot, resultSnapshots: record.results },
-    status: record.status,
-    recommendation: record.recommendation,
-    decision_score: record.decisionScore,
-    confidence: record.confidence,
-    summary: record.summary,
-    source_statuses: record.sourceStatuses ?? [],
-    user_action: record.userAction ?? "pending",
-    created_at: record.createdAt,
   };
 }
 

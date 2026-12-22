@@ -1,0 +1,111 @@
+{
+  "symbol": "AQUA",
+  "tokenAddress": "AQUA:GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+  "chain": "stellar-testnet",
+  "normalizedInput": {
+    "query": "AQUA:GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+    "chain": "stellar-testnet",
+    "symbol": "AQUA",
+    "tokenName": "Aquarius",
+    "assetKey": "classic:AQUA:GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+    "assetType": "classic",
+    "issuer": "GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+    "source": "stellar_asset"
+  },
+  "market": {
+    "liquidityUsd": 300000,
+    "marketCapUsd": 8000000
+  },
+  "overallRiskScore": 48,
+  "opportunityScore": 52,
+  "verdict": "watch",
+  "summary": "Recorded AQUA risk report for the comparison fixtures.",
+  "reasons": [
+    "Supply is concentrated in few accounts"
+  ],
+  "suggestedAction": {
+    "type": "hold",
+    "fromToken": "AQUA",
+    "toToken": "USDC",
+    "percent": 0
+  },
+  "riskBreakdown": [],
+  "sources": [
+    {
+      "label": "StellarExpert",
+      "status": "unavailable",
+      "detail": "Recorded"
+    },
+    {
+      "label": "Stellar Horizon",
+      "status": "connected",
+      "detail": "Recorded"
+    },
+    {
+      "label": "Liquidity pools",
+      "status": "connected",
+      "detail": "Recorded"
+    },
+    {
+      "label": "News index",
+      "status": "unavailable",
+      "detail": "Recorded"
+    }
+  ],
+  "scannedAt": "2026-12-01T12:00:08.000Z",
+  "riskReport": {
+    "id": "risk_fixture_aqua",
+    "chain": "stellar-testnet",
+    "symbol": "AQUA",
+    "tokenName": "Aquarius",
+    "buyRisk": 48,
+    "confidence": 0.82,
+    "verdict": "watch",
+    "summary": "Recorded AQUA risk report for the comparison fixtures.",
+    "topReasons": [
+      "Supply is concentrated in few accounts"
+    ],
+    "input": {
+      "query": "AQUA:GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+      "chain": "stellar-testnet",
+      "symbol": "AQUA",
+      "tokenName": "Aquarius",
+      "assetKey": "classic:AQUA:GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+      "assetType": "classic",
+      "issuer": "GAYNR3E3QZWCFIRFYLPTQADUX4CRS7M4ZOI3JPJEARUEEJGL23QIWOWE",
+      "source": "stellar_asset"
+    },
+    "agentCards": [],
+    "sources": [
+      {
+        "label": "StellarExpert",
+        "status": "unavailable",
+        "checkedAt": "2026-12-01T12:00:06.000Z"
+      },
+      {
+        "label": "Stellar Horizon",
+        "status": "connected",
+        "checkedAt": "2026-12-01T12:00:07.000Z",
+        "reliability": 0.95
+      },
+      {
+        "label": "Liquidity pools",
+        "status": "connected",
+        "checkedAt": "2026-12-01T12:00:07.000Z",
+        "reliability": 0.8
+      },
+      {
+        "label": "News index",
+        "status": "unavailable"
+      }
+    ],
+    "missingData": [
+      {
+        "field": "holder distribution",
+        "reason": "Explorer did not answer.",
+        "impact": "medium"
+      }
+    ],
+    "createdAt": "2026-12-01T12:00:08.000Z"
+  }
+}

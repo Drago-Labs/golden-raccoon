@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
+import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { socialCoordinationMessages } from "@/i18n/research/catalogues/social-coordination";
 import { StatusBadge } from "@/components/a11y/StatusBadge";
 import { ActivityTimeline } from "./ActivityTimeline";
 import { MessageClusters } from "./MessageClusters";
@@ -55,6 +58,7 @@ function WorkbenchSession({
   input: CoordinationInput | null;
   endpoint: string;
 }) {
+  const t = useResearchMessages(socialCoordinationMessages);
   const [state, setState] = useState<FetchState>({ status: "idle" });
   const [expandedClusterId, setExpandedClusterId] = useState<string | null>(null);
   const generation = useRef(0);
@@ -88,7 +92,7 @@ function WorkbenchSession({
           setState({
             status: "error",
             code: typeof payload?.error === "string" ? payload.error : "coordination_analysis_failed",
-            message: typeof payload?.message === "string" ? payload.message : "The observations could not be analysed.",
+            message: typeof payload?.message === "string" ? payload.message : t("error.title"),
           });
           return;
         }
@@ -97,24 +101,28 @@ function WorkbenchSession({
       })
       .catch(() => {
         if (requestGeneration !== generation.current) return;
-        setState({ status: "error", code: "network_error", message: "The analysis request could not be completed." });
+        setState({ status: "error", code: "network_error", message: t("error.network") });
       });
 
     return () => {
       // Voids the in-flight request and drops the uploaded observations with it.
       generation.current += 1;
     };
-  }, [endpoint, input, sessionKey]);
+  }, [endpoint, input, sessionKey, t]);
 
   const report = state.status === "ready" ? state.report : null;
 
   const statusMessage =
     state.status === "loading"
-      ? "Analysing observation patterns."
+      ? t("status.loading")
       : state.status === "error"
-        ? `Analysis failed: ${state.message}`
+        ? t("status.failed", { message: state.message })
         : report
-          ? `Analysis ready. ${report.findings.length} finding${report.findings.length === 1 ? "" : "s"} from ${report.sampling.analysedCount} analysable observations. Coverage is ${report.coverage.state}.`
+          ? t("status.ready", {
+              count: report.findings.length,
+              analysed: report.sampling.analysedCount,
+              state: t(`coverageState.${report.coverage.state}`),
+            })
           : "";
 
   return (
@@ -122,24 +130,15 @@ function WorkbenchSession({
       <LiveRegion message={statusMessage} />
 
       {state.status === "idle" ? (
-        <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-          No observations are loaded. Open this workbench from a social agent result to inspect whether a spike consists
-          of repeated messages from a small group.
-        </p>
+        <WorkbenchEmpty>{t("state.idle")}</WorkbenchEmpty>
       ) : null}
 
       {state.status === "loading" ? (
-        <p role="status" className="rounded-xl border border-white/10 px-4 py-6 text-sm text-subtle">
-          Analysing observation patterns…
-        </p>
+        <WorkbenchLoading>{t("state.loading")}</WorkbenchLoading>
       ) : null}
 
       {state.status === "error" ? (
-        <div role="alert" className="rounded-xl border border-red-300/35 bg-red-400/8 px-4 py-4 text-sm text-red-200">
-          <p className="font-semibold">The observations could not be analysed.</p>
-          <p className="mt-1 text-xs">{state.message}</p>
-          <p className="mt-1 font-mono text-[11px] opacity-80">{state.code}</p>
-        </div>
+        <WorkbenchError title={t("error.title")} message={state.message} code={state.code} />
       ) : null}
 
       {report ? (
@@ -147,42 +146,37 @@ function WorkbenchSession({
           <SamplingNotice sampling={report.sampling} coverage={report.coverage} />
 
           <p className="rounded-xl border border-white/10 px-4 py-3 text-xs text-subtle" data-testid="measurement-notice">
-            Everything below is a measurement of the supplied observations. It does not establish automation, a shared
-            operator, or intent, and no account is described as a bot. The social score and recommendation are unchanged.
+            {t("notice.measurement")}
           </p>
 
           <section aria-labelledby="coordination-findings-heading">
             <h2 id="coordination-findings-heading" className="text-sm font-semibold">
-              Findings ({report.findings.length})
+              {t("findings.heading", { count: report.findings.length })}
             </h2>
             {report.findings.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-                No measurement crossed a published threshold. That is not evidence that nothing happened outside this
-                sample.
-              </p>
+              <WorkbenchEmpty spaced>{t("findings.empty")}</WorkbenchEmpty>
             ) : (
               <ul className="mt-3 space-y-3" data-testid="findings">
                 {report.findings.map((finding) => (
                   <li key={finding.findingId} className="rounded-xl border border-white/10 p-4 text-sm">
                     <span className="flex flex-wrap items-center gap-2">
                       <StatusBadge tone={finding.strength === "measured" ? "warning" : "neutral"}>
-                        {finding.strength === "measured" ? "Measured" : "Insufficient evidence"}
+                        {finding.strength === "measured" ? t("findings.measured") : t("findings.insufficient")}
                       </StatusBadge>
                       <span className="text-xs uppercase tracking-wide text-subtle">
-                        {finding.kind.replace(/_/g, " ")}
+                        {t(`kind.${finding.kind}`)}
                       </span>
                     </span>
                     <p className="mt-2">{finding.measurement}</p>
                     <p className="mt-2 text-xs text-subtle">
-                      <span className="font-medium">Threshold:</span> {finding.threshold}
+                      <span className="font-medium">{t("findings.threshold")}</span> {finding.threshold}
                     </p>
                     <p className="mt-1 text-xs text-subtle">
-                      <span className="font-medium">This does not establish:</span> {finding.limitation}
+                      <span className="font-medium">{t("findings.limitation")}</span> {finding.limitation}
                     </p>
                     {finding.supportingObservationIds.length > 0 ? (
                       <p className="mt-1 text-xs text-subtle">
-                        {finding.supportingObservationIds.length} supporting observation
-                        {finding.supportingObservationIds.length === 1 ? "" : "s"}
+                        {t("findings.supporting", { count: finding.supportingObservationIds.length })}
                       </p>
                     ) : null}
                   </li>
@@ -193,7 +187,7 @@ function WorkbenchSession({
 
           <section aria-labelledby="coordination-clusters-heading">
             <h2 id="coordination-clusters-heading" className="text-sm font-semibold">
-              Repeated messages
+              {t("clusters.heading")}
             </h2>
             <div className="mt-3">
               <MessageClusters
@@ -207,7 +201,7 @@ function WorkbenchSession({
 
           <section aria-labelledby="coordination-timeline-heading">
             <h2 id="coordination-timeline-heading" className="text-sm font-semibold">
-              Activity over time
+              {t("timeline.heading")}
             </h2>
             <div className="mt-3">
               <ActivityTimeline buckets={report.timeline} bucketSeconds={report.thresholds.burstBucketSeconds} />
@@ -216,7 +210,7 @@ function WorkbenchSession({
 
           <section aria-labelledby="coordination-participation-heading">
             <h2 id="coordination-participation-heading" className="text-sm font-semibold">
-              Participation
+              {t("participation.heading")}
             </h2>
             <div className="mt-3">
               <ParticipationTable participation={report.participation} />

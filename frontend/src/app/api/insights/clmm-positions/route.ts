@@ -5,13 +5,14 @@ import {
   ClmmPositionsError,
   explainClmmPositions,
 } from "@/server/research/clmm-positions";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
 /** Read-only concentrated-liquidity position explainer. Never submits a transaction. */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "clmm-positions", limit: 20, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -57,3 +58,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "clmm_positions_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("clmm-positions", handlePost);

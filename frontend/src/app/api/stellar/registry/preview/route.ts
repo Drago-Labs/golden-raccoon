@@ -11,6 +11,7 @@ const bodySchema = z.object({
   assetKey: z.string().min(1).max(180),
   assetLabel: z.string().min(1).max(180),
   score: z.number().int().min(0).max(100),
+  confidenceBps: z.number().int().min(0).max(10000).default(5000),
   verdict: z.string().regex(/^[a-zA-Z0-9_]{1,32}$/),
   evidenceUri: z.string().max(512).default(""),
   updatedAt: z.number().int().positive().optional(),

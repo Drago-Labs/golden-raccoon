@@ -5,6 +5,7 @@ const APP_SHELL_URLS = [
   "/scan",
   "/strategy",
   "/offline",
+  "/evidence/import",
   "/manifest.webmanifest",
   "/brand/logo.png",
   "/icons/icon-192.png",
@@ -46,7 +47,8 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(async () => (await caches.open(CACHE_VERSION).then((cache) => cache.match("/offline"))) || Response.error()),
+        .catch(async () => (await caches.open(CACHE_VERSION).then(async (cache) =>
+          (new URL(request.url).pathname === "/evidence/import" && await cache.match("/evidence/import")) || (await cache.match("/offline")))) || Response.error()),
     );
     return;
   }

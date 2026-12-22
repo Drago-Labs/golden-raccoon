@@ -8,6 +8,12 @@ import {
 } from "@/server/stellar/client";
 import type { StellarNetworkId } from "@/lib/stellar/config";
 import { getStellarNetwork, getStellarRegistryContractId } from "@/lib/stellar/config";
+import { buildEvidenceBundle, digestEvidenceBundle, hexToBytes } from "@/lib/stellar/evidenceDigest";
+import {
+  RISK_PUBLICATION_METHODS,
+  buildPublishRiskInvocation,
+  registrySupportsEvidence,
+} from "@/server/stellar/riskPublishArgs";
 
 export type RiskRegistryPublication = {
   publisher: string;
@@ -66,7 +72,7 @@ function assertRiskPublicationTransaction(transaction: ReturnType<typeof Transac
   const publisherArgument = invocation.args()[0];
   const publisher = publisherArgument ? Address.fromScVal(publisherArgument).toString() : undefined;
 
-  if (target !== contractId || method !== "publish_risk") {
+  if (target !== contractId || !RISK_PUBLICATION_METHODS.includes(method)) {
     throw new Error("The signed transaction does not target the configured risk registry publication method.");
   }
   if (!publisher || publisher !== transaction.source) {
@@ -74,27 +80,91 @@ function assertRiskPublicationTransaction(transaction: ReturnType<typeof Transac
   }
 }
 
-export async function prepareRiskPublication(networkId: StellarNetworkId, publication: RiskRegistryPublication) {
+const READ_SOURCE_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+
+/** Simulate a read-only registry call and return its decoded value (`null` for void). */
+async function simulateRegistryRead(networkId: StellarNetworkId, method: string, args: xdr.ScVal[]) {
   const { network, server } = createStellarRpcServer(networkId);
   const registry = requireRegistry(network.id);
-  const source = await server.getAccount(publication.publisher);
+  const source = await server.getAccount(READ_SOURCE_ACCOUNT);
+  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: network.networkPassphrase })
+    .addOperation(registry.call(method, ...args))
+    .setTimeout(30)
+    .build();
+  const simulation = await createStellarRpcDataLayer(networkId).simulateTransaction(transaction);
+  const retval = "result" in simulation.value ? simulation.value.result?.retval : undefined;
+
+  // `scValToNative` maps a void return value (e.g. `Option::None`) to null.
+  return retval ? ((scValToNative(retval) ?? null) as unknown) : null;
+}
+
+/** Interface version reported by the deployed registry (`contract_version`). */
+export async function readRegistryContractVersion(networkId: StellarNetworkId) {
+  const version = await simulateRegistryRead(networkId, "contract_version", []);
+  return typeof version === "bigint" ? Number(version) : typeof version === "number" ? version : null;
+}
+
+/**
+ * Build the publication operation shared by the prepare and preview routes.
+ *
+ * The evidence bundle is derived from the same publication data that is being
+ * published and its digest is added to the contract call whenever the deployed
+ * registry supports it. Registries that predate evidence digests still receive
+ * the original `publish_risk` call, and `evidenceDigestOnChain` reports that
+ * the digest was not recorded.
+ */
+export async function buildRiskPublicationOperation(
+  networkId: StellarNetworkId,
+  publication: Omit<RiskRegistryPublication, "confidenceBps"> & { confidenceBps?: number },
+) {
+  const { network } = createStellarRpcServer(networkId);
+  const registry = requireRegistry(network.id);
   const reportJson = canonicalReportJson(publication.report);
   if (Buffer.byteLength(reportJson, "utf8") > 100_000) throw new Error("Risk report payload is too large.");
   const assetId = sha256Bytes(`${network.id}:${publication.assetKey}`);
   const reportHash = sha256Bytes(reportJson);
-  const operation = registry.call(
-    "publish_risk",
-    new Address(publication.publisher).toScVal(),
-    nativeToScVal(assetId),
-    nativeToScVal(network.shortName, { type: "symbol" }),
-    nativeToScVal(publication.assetLabel),
-    nativeToScVal(publication.score, { type: "u32" }),
-    nativeToScVal(publication.confidenceBps, { type: "u32" }),
-    nativeToScVal(publication.verdict.slice(0, 32), { type: "symbol" }),
-    nativeToScVal(reportHash),
-    nativeToScVal(publication.evidenceUri),
-    nativeToScVal(publication.updatedAt, { type: "u64" }),
-  );
+  const reportHashHex = Buffer.from(reportHash).toString("hex");
+  const evidence = await digestEvidenceBundle(buildEvidenceBundle({
+    network: network.id,
+    assetKey: publication.assetKey,
+    evidenceUri: publication.evidenceUri,
+    reportHash: reportHashHex,
+    report: publication.report,
+  }));
+  const registryVersion = await readRegistryContractVersion(network.id);
+  const evidenceDigestOnChain = registrySupportsEvidence(registryVersion);
+  const invocation = buildPublishRiskInvocation({
+    publisher: publication.publisher,
+    assetId,
+    networkShortName: network.shortName,
+    assetLabel: publication.assetLabel,
+    score: publication.score,
+    confidenceBps: publication.confidenceBps ?? 5000,
+    verdict: publication.verdict,
+    reportHash,
+    evidenceUri: publication.evidenceUri,
+    updatedAt: publication.updatedAt,
+    evidenceDigest: evidenceDigestOnChain ? hexToBytes(evidence.digest) : undefined,
+  });
+
+  return {
+    operation: registry.call(invocation.method, ...invocation.args),
+    contractId: registry.contractId(),
+    assetId: Buffer.from(assetId).toString("hex"),
+    reportHash: reportHashHex,
+    reportJson,
+    evidenceDigest: evidence.digest,
+    evidenceBundleJson: evidence.canonicalJson,
+    evidenceDigestOnChain,
+    registryVersion,
+  };
+}
+
+export async function prepareRiskPublication(networkId: StellarNetworkId, publication: RiskRegistryPublication) {
+  const { network, server } = createStellarRpcServer(networkId);
+  const source = await server.getAccount(publication.publisher);
+  const built = await buildRiskPublicationOperation(networkId, publication);
+  const operation = built.operation;
   const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: network.networkPassphrase })
     .addOperation(operation)
     .setTimeout(120)
@@ -105,11 +175,14 @@ export async function prepareRiskPublication(networkId: StellarNetworkId, public
     xdr: prepared.toXDR(),
     network: network.id,
     networkPassphrase: network.networkPassphrase,
-    contractId: registry.contractId(),
+    contractId: built.contractId,
     source: publication.publisher,
-    assetId: Buffer.from(assetId).toString("hex"),
-    reportHash: Buffer.from(reportHash).toString("hex"),
-    reportJson,
+    assetId: built.assetId,
+    reportHash: built.reportHash,
+    reportJson: built.reportJson,
+    evidenceDigest: built.evidenceDigest,
+    evidenceBundleJson: built.evidenceBundleJson,
+    evidenceDigestOnChain: built.evidenceDigestOnChain,
     expiresAt: Date.now() + 120_000,
   };
 }
@@ -169,4 +242,30 @@ export async function readRiskRecord(networkId: StellarNetworkId, assetKey: stri
   )
     return null;
   return scValToNative(simulation.value.result.retval) as Record<string, unknown>;
+}
+
+/**
+ * Read what the registry holds for an asset key: the record, the evidence link
+ * for its current version, and the interface version of the deployment.
+ * `evidence` is `null` for legacy publications and for registries that predate
+ * evidence digests (those are never asked for `get_evidence`).
+ */
+export async function readRegistryEvidence(networkId: StellarNetworkId, assetKey: string) {
+  const { network } = createStellarRpcServer(networkId);
+  const registry = requireRegistry(network.id);
+  const assetId = sha256Bytes(`${network.id}:${assetKey}`);
+  const registryVersion = await readRegistryContractVersion(network.id);
+  const key = () => [nativeToScVal(assetId), nativeToScVal(network.shortName, { type: "symbol" })];
+  const record = await simulateRegistryRead(network.id, "get_risk", key());
+  const evidence = record && registrySupportsEvidence(registryVersion)
+    ? await simulateRegistryRead(network.id, "get_evidence", key())
+    : null;
+
+  return {
+    contractId: registry.contractId(),
+    assetId: Buffer.from(assetId).toString("hex"),
+    registryVersion,
+    record: record && typeof record === "object" ? (record as Record<string, unknown>) : null,
+    evidence: evidence && typeof evidence === "object" ? (evidence as Record<string, unknown>) : null,
+  };
 }

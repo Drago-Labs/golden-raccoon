@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
+import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { newsLineageMessages } from "@/i18n/research/catalogues/news-lineage";
 import { ArticleEvidence } from "./ArticleEvidence";
 import { ClaimTimeline } from "./ClaimTimeline";
 import { CorroborationTable } from "./CorroborationTable";
@@ -50,6 +53,7 @@ function LineageSession({
   input: LineageInput | null;
   endpoint: string;
 }) {
+  const t = useResearchMessages(newsLineageMessages);
   const [state, setState] = useState<FetchState>({ status: "idle" });
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const generation = useRef(0);
@@ -83,7 +87,7 @@ function LineageSession({
           setState({
             status: "error",
             code: typeof payload?.error === "string" ? payload.error : "lineage_analysis_failed",
-            message: typeof payload?.message === "string" ? payload.message : "The article evidence could not be analysed.",
+            message: typeof payload?.message === "string" ? payload.message : t("error.title"),
           });
           return;
         }
@@ -93,23 +97,27 @@ function LineageSession({
       })
       .catch(() => {
         if (requestGeneration !== generation.current) return;
-        setState({ status: "error", code: "network_error", message: "The analysis request could not be completed." });
+        setState({ status: "error", code: "network_error", message: t("error.network") });
       });
 
     return () => {
       generation.current += 1;
     };
-  }, [endpoint, input, sessionKey]);
+  }, [endpoint, input, sessionKey, t]);
 
   const report = state.status === "ready" ? state.report : null;
 
   const statusMessage =
     state.status === "loading"
-      ? "Analysing story lineage."
+      ? t("status.loading")
       : state.status === "error"
-        ? `Analysis failed: ${state.message}`
+        ? t("status.failed", { message: state.message })
         : report
-          ? `Lineage ready. ${report.clusters.length} stor${report.clusters.length === 1 ? "y" : "ies"} across ${report.articles.length} articles. Coverage is ${report.coverage.state}.`
+          ? t("status.ready", {
+              count: report.clusters.length,
+              articles: report.articles.length,
+              state: t(`coverageState.${report.coverage.state}`),
+            })
           : "";
 
   return (
@@ -117,50 +125,40 @@ function LineageSession({
       <LiveRegion message={statusMessage} />
 
       {state.status === "idle" ? (
-        <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-          No article evidence is loaded. Open this panel from a news agent result to see which reports are independent and
-          which are copies of one another.
-        </p>
+        <WorkbenchEmpty>{t("state.idle")}</WorkbenchEmpty>
       ) : null}
 
       {state.status === "loading" ? (
-        <p role="status" className="rounded-xl border border-white/10 px-4 py-6 text-sm text-subtle">
-          Analysing story lineage…
-        </p>
+        <WorkbenchLoading>{t("state.loading")}</WorkbenchLoading>
       ) : null}
 
       {state.status === "error" ? (
-        <div role="alert" className="rounded-xl border border-red-300/35 bg-red-400/8 px-4 py-4 text-sm text-red-200">
-          <p className="font-semibold">The article evidence could not be analysed.</p>
-          <p className="mt-1 text-xs">{state.message}</p>
-          <p className="mt-1 font-mono text-[11px] opacity-80">{state.code}</p>
-        </div>
+        <WorkbenchError title={t("error.title")} message={state.message} code={state.code} />
       ) : null}
 
       {report ? (
         <>
           <section aria-labelledby="lineage-summary-heading" className="rounded-xl border border-white/10 p-4">
             <h2 id="lineage-summary-heading" className="text-sm font-semibold">
-              {report.clusters.length} stor{report.clusters.length === 1 ? "y" : "ies"} from {report.articles.length}{" "}
-              article{report.articles.length === 1 ? "" : "s"}
+              {t("summary.heading", {
+                stories: t("count.stories", { count: report.clusters.length }),
+                articles: t("count.articles", { count: report.articles.length }),
+              })}
             </h2>
-            <p className="mt-1 text-xs text-subtle">Observed at {report.observedAt}</p>
+            <p className="mt-1 text-xs text-subtle">{t("summary.observedAt", { time: report.observedAt })}</p>
             <p className="mt-2 text-xs text-subtle">
-              Coverage: {report.coverage.state}. {report.coverage.note}
+              {t("summary.coverage", { state: t(`coverageState.${report.coverage.state}`), note: report.coverage.note })}
             </p>
             <p className="mt-2 text-xs text-subtle" data-testid="score-unchanged-notice">
-              This view adds inspectable lineage over evidence the news agent already produced. It does not change any
-              news score, and it is not a confirmation guarantee.
+              {t("summary.scoreUnchanged")}
             </p>
           </section>
 
           <section aria-labelledby="lineage-clusters-heading">
             <h2 id="lineage-clusters-heading" className="text-sm font-semibold">
-              Story lineages
+              {t("clusters.heading")}
             </h2>
-            <p className="mt-1 text-xs text-subtle">
-              Select a lineage to see each member and the reason it was placed there.
-            </p>
+            <p className="mt-1 text-xs text-subtle">{t("clusters.hint")}</p>
             <div className="mt-3">
               <StoryClusters
                 clusters={report.clusters}
@@ -174,7 +172,7 @@ function LineageSession({
 
           <section aria-labelledby="lineage-corroboration-heading">
             <h2 id="lineage-corroboration-heading" className="text-sm font-semibold">
-              Independent reporting
+              {t("corroboration.heading")}
             </h2>
             <div className="mt-3">
               <CorroborationTable corroboration={report.corroboration} clusters={report.clusters} />
@@ -183,7 +181,7 @@ function LineageSession({
 
           <section aria-labelledby="lineage-timeline-heading">
             <h2 id="lineage-timeline-heading" className="text-sm font-semibold">
-              Claim chronology
+              {t("timeline.heading")}
             </h2>
             <div className="mt-3">
               <ClaimTimeline timeline={report.timeline} articles={report.articles} />
@@ -192,7 +190,7 @@ function LineageSession({
 
           <section aria-labelledby="lineage-evidence-heading">
             <h2 id="lineage-evidence-heading" className="text-sm font-semibold">
-              Article evidence
+              {t("evidence.heading")}
             </h2>
             <div className="mt-3">
               <ArticleEvidence articles={report.articles} />

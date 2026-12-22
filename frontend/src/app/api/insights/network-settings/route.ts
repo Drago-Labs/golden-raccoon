@@ -7,6 +7,7 @@ import {
   NetworkSettingsError,
   parseNetworkId,
 } from "@/server/research/network-settings";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only Soroban network configuration for one network.
@@ -20,7 +21,7 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: noStore });
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, {
     namespace: "network-settings",
     limit: 30,
@@ -84,3 +85,5 @@ export async function POST(request: NextRequest) {
     return json({ error: "network_settings_failed" }, 500);
   }
 }
+
+export const POST = withWorkbenchMetrics("network-settings", handlePost);

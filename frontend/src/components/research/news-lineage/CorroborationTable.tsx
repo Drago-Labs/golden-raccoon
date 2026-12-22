@@ -1,14 +1,11 @@
 "use client";
 
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { newsLineageMessages } from "@/i18n/research/catalogues/news-lineage";
 import type { CorroborationSummary, StoryCluster } from "@/server/research/news-lineage/schema";
 
-const stateLabel = {
-  corroborated: "Corroborated",
-  single_outlet: "One outlet",
-  syndication_only: "Syndication only",
-  indeterminate: "Indeterminate",
-} as const;
 
 const stateTone = {
   corroborated: "success",
@@ -30,30 +27,26 @@ export function CorroborationTable({
   corroboration: CorroborationSummary[];
   clusters: StoryCluster[];
 }) {
+  const t = useResearchMessages(newsLineageMessages);
   const clusterById = new Map(clusters.map((cluster) => [cluster.clusterId, cluster]));
 
   if (corroboration.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        There is no lineage to assess for independent reporting.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("corroboration.empty")}</WorkbenchEmpty>;
   }
 
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
         <caption className="py-2 text-left text-xs text-subtle">
-          Independent reporting per lineage. A copy never raises the independent count, and unknown provenance is never
-          assumed independent.
+          {t("corroboration.caption")}
         </caption>
         <thead>
           <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-subtle">
-            <th scope="col" className="py-2 pr-3">Story</th>
-            <th scope="col" className="py-2 pr-3">Articles</th>
-            <th scope="col" className="py-2 pr-3">Independent outlets</th>
-            <th scope="col" className="py-2 pr-3">Unknown provenance</th>
-            <th scope="col" className="py-2 pr-3">Assessment</th>
+            <th scope="col" className="py-2 pr-3">{t("corroboration.story")}</th>
+            <th scope="col" className="py-2 pr-3">{t("corroboration.articles")}</th>
+            <th scope="col" className="py-2 pr-3">{t("corroboration.independentOutlets")}</th>
+            <th scope="col" className="py-2 pr-3">{t("corroboration.unknownProvenance")}</th>
+            <th scope="col" className="py-2 pr-3">{t("corroboration.assessment")}</th>
           </tr>
         </thead>
         <tbody>
@@ -69,7 +62,7 @@ export function CorroborationTable({
                 <td className="py-2 pr-3 text-xs tabular-nums">{summary.independentReportCount}</td>
                 <td className="py-2 pr-3 text-xs tabular-nums">{summary.unknownProvenanceCount}</td>
                 <td className="py-2 pr-3 text-xs">
-                  <StatusBadge tone={stateTone[summary.state]}>{stateLabel[summary.state]}</StatusBadge>
+                  <StatusBadge tone={stateTone[summary.state]}>{t(`corroborationState.${summary.state}`)}</StatusBadge>
                   <span className="mt-1 block text-subtle">{summary.note}</span>
                 </td>
               </tr>

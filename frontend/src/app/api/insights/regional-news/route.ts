@@ -6,6 +6,7 @@ import {
   type FeedItem,
 } from "@/server/research/regional-news";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ type Body = {
   feeds?: Record<string, FeedItem[]>;
 };
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "regional-news", limit: 30, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -41,3 +42,5 @@ export async function POST(request: NextRequest) {
   const report = await buildRegionalNewsReport(parsed.data, { fetchFeed });
   return NextResponse.json({ report }, { headers: { "cache-control": "no-store" } });
 }
+
+export const POST = withWorkbenchMetrics("regional-news", handlePost);

@@ -11,7 +11,7 @@ export function SettingsTable(props: { settings: DecodedSetting[]; ledger: numbe
           Ledger {props.ledger ?? "unavailable"} · protocol {props.protocolVersion ?? "unavailable"}
         </p>
       </div>
-      <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-foreground/15">
+      <div tabIndex={0} role="region" aria-label="Current network settings" className="w-full max-w-full overflow-x-auto rounded-2xl border border-foreground/15">
         <table aria-label="Current settings" className="w-full min-w-[18rem] border-collapse text-left text-sm">
           <thead className="bg-foreground/5">
             <tr>

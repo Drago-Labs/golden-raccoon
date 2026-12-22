@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PRIVILEGED_KEY_LIMITS, buildPrivilegedKeyInventory } from "@/server/research/privileged-keys";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 const noStore = { "cache-control": "no-store" } as const;
 
 /** Read-only. The body is a recorded registry payload or a provider-unavailable marker. */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const text = await request.text();
   if (text.length > PRIVILEGED_KEY_LIMITS.maxRequestBytes) {
     return NextResponse.json({ error: "payload_too_large" }, { status: 413, headers: noStore });
@@ -18,3 +19,5 @@ export async function POST(request: NextRequest) {
   const result = buildPrivilegedKeyInventory(JSON.parse(text));
   return NextResponse.json(result, { headers: noStore });
 }
+
+export const POST = withWorkbenchMetrics("privileged-keys", handlePost);

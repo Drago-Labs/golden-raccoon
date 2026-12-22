@@ -1,0 +1,44 @@
+name: Feature · workbench metrics
+
+on:
+  pull_request:
+    paths:
+      - "frontend/src/server/observability/workbenchMetrics/**"
+      - "frontend/src/server/observability/__tests__/workbench-metrics.test.ts"
+      - "frontend/src/components/OperationsSloPanel.tsx"
+      - "frontend/src/components/operations/**"
+      - "frontend/src/app/api/ops/workbench-metrics/**"
+      - "frontend/src/app/api/insights/**"
+      - "frontend/tests/features/workbench-metrics/**"
+      - ".github/workflows/feature-workbench-metrics.yml"
+  push:
+    branches: [main]
+
+concurrency:
+  group: feature-workbench-metrics-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  focused-suite:
+    name: workbench-metrics focused suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Run focused suite
+        working-directory: frontend
+        run: npx vitest run src/server/observability/__tests__/workbench-metrics.test.ts tests/features/workbench-metrics

@@ -4,6 +4,7 @@ import { POLICY_CHANGE_LIMITS } from "@/server/research/policy-changes/limits";
 import { PolicyChangeError } from "@/server/research/policy-changes/errors";
 import { createProductionPageFetcher } from "@/server/research/policy-changes/fetcher";
 import { trackPolicyChanges } from "@/server/research/policy-changes/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only policy-change tracking.
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "policy-changes", limit: 20, windowMs: 60_000 });
   if (rateLimited) {
     return rateLimited;
@@ -50,3 +51,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "policy_change_tracking_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("policy-changes", handlePost);

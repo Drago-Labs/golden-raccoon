@@ -5,13 +5,14 @@ import {
   InvocationProfileError,
   profileInvocations,
 } from "@/server/research/invocation-profile";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
 /** Read-only Soroban invocation profile. Never submits a transaction. */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, {
     namespace: "invocation-profile",
     limit: 20,
@@ -58,3 +59,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invocation_profile_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("invocation-profile", handlePost);

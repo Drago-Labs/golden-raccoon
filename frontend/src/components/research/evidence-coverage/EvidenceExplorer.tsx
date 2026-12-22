@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
+import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { evidenceCoverageMessages } from "@/i18n/research/catalogues/evidence-coverage";
 import { ClaimCoverageTable } from "./ClaimCoverageTable";
 import { ConflictInspector } from "./ConflictInspector";
 import { FreshnessTimeline } from "./FreshnessTimeline";
@@ -56,6 +59,7 @@ function ExplorerSession({
   input: EvidenceInput | null;
   endpoint: string;
 }) {
+  const t = useResearchMessages(evidenceCoverageMessages);
   const [state, setState] = useState<FetchState>({ status: "idle" });
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const generation = useRef(0);
@@ -89,7 +93,7 @@ function ExplorerSession({
           setState({
             status: "error",
             code: typeof payload?.error === "string" ? payload.error : "evidence_analysis_failed",
-            message: typeof payload?.message === "string" ? payload.message : "The evidence could not be analysed.",
+            message: typeof payload?.message === "string" ? payload.message : t("error.title"),
           });
           return;
         }
@@ -99,13 +103,13 @@ function ExplorerSession({
       })
       .catch(() => {
         if (requestGeneration !== generation.current) return;
-        setState({ status: "error", code: "network_error", message: "The analysis request could not be completed." });
+        setState({ status: "error", code: "network_error", message: t("error.network") });
       });
 
     return () => {
       generation.current += 1;
     };
-  }, [endpoint, input, sessionKey]);
+  }, [endpoint, input, sessionKey, t]);
 
   const report = state.status === "ready" ? state.report : null;
 
@@ -126,11 +130,15 @@ function ExplorerSession({
 
   const statusMessage =
     state.status === "loading"
-      ? "Analysing evidence coverage."
+      ? t("status.loading")
       : state.status === "error"
-        ? `Analysis failed: ${state.message}`
+        ? t("status.failed", { message: state.message })
         : report
-          ? `Analysis ready. ${report.coverage.corroboratedClaimCount} of ${report.coverage.claimCount} claims corroborated. Coverage is ${report.coverage.state}.`
+          ? t("status.ready", {
+              corroborated: report.coverage.corroboratedClaimCount,
+              total: report.coverage.claimCount,
+              state: t(`coverageState.${report.coverage.state}`),
+            })
           : "";
 
   return (
@@ -138,48 +146,37 @@ function ExplorerSession({
       <LiveRegion message={statusMessage} />
 
       {state.status === "idle" ? (
-        <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-          No report is loaded. Open this explorer from a source snapshot list to see which claims have independent
-          coverage and which rest on a single source family.
-        </p>
+        <WorkbenchEmpty>{t("state.idle")}</WorkbenchEmpty>
       ) : null}
 
       {state.status === "loading" ? (
-        <p role="status" className="rounded-xl border border-white/10 px-4 py-6 text-sm text-subtle">
-          Analysing evidence coverage…
-        </p>
+        <WorkbenchLoading>{t("state.loading")}</WorkbenchLoading>
       ) : null}
 
       {state.status === "error" ? (
-        <div role="alert" className="rounded-xl border border-red-300/35 bg-red-400/8 px-4 py-4 text-sm text-red-200">
-          <p className="font-semibold">The evidence could not be analysed.</p>
-          <p className="mt-1 text-xs">{state.message}</p>
-          <p className="mt-1 font-mono text-[11px] opacity-80">{state.code}</p>
-        </div>
+        <WorkbenchError title={t("error.title")} message={state.message} code={state.code} />
       ) : null}
 
       {report ? (
         <>
           <section aria-labelledby="evidence-summary-heading" className="rounded-xl border border-white/10 p-4">
             <h2 id="evidence-summary-heading" className="text-sm font-semibold">
-              Report {report.reportId}
+              {t("summary.report", { id: report.reportId })}
             </h2>
-            <p className="mt-1 text-xs text-subtle">Generated at {report.generatedAt}</p>
+            <p className="mt-1 text-xs text-subtle">{t("summary.generatedAt", { time: report.generatedAt })}</p>
             <p className="mt-2 text-xs text-subtle">
-              Coverage: {report.coverage.state}. {report.coverage.note}
+              {t("summary.coverage", { state: t(`coverageState.${report.coverage.state}`), note: report.coverage.note })}
             </p>
             {report.coverage.redactedFieldCount > 0 ? (
               <p className="mt-2 text-xs text-subtle" data-testid="redaction-summary">
-                {report.coverage.redactedFieldCount} provider payload field
-                {report.coverage.redactedFieldCount === 1 ? " was" : "s were"} dropped before presentation. Provider
-                payloads are denied wholesale, not filtered.
+                {t("summary.redacted", { count: report.coverage.redactedFieldCount })}
               </p>
             ) : null}
           </section>
 
           <section aria-labelledby="evidence-claims-heading">
             <h2 id="evidence-claims-heading" className="text-sm font-semibold">
-              Claims ({report.claims.length})
+              {t("claims.heading", { count: report.claims.length })}
             </h2>
             <div className="mt-3">
               <ClaimCoverageTable claims={report.claims} selectedClaimId={selectedClaimId} onSelect={setSelectedClaimId} />
@@ -198,7 +195,7 @@ function ExplorerSession({
 
               <section aria-labelledby="evidence-timeline-heading">
                 <h3 id="evidence-timeline-heading" className="text-sm font-semibold">
-                  Freshness timeline
+                  {t("timeline.heading")}
                 </h3>
                 <div className="mt-3">
                   <FreshnessTimeline timeline={report.timeline} observations={selectedObservations} />

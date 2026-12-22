@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { CONTINUITY_LIMITS, ContinuityError } from "@/server/research/channel-continuity/schema";
 import { inspectChannelContinuity } from "@/server/research/channel-continuity/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Stateless channel-continuity inspection.
@@ -12,7 +13,7 @@ import { checkRateLimit } from "@/server/security/rateLimit";
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "channel-continuity", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -52,3 +53,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "continuity_analysis_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("channel-continuity", handlePost);

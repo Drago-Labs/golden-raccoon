@@ -1,4 +1,6 @@
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { useResearchMessages } from "@/i18n/research/client";
+import { signingInspectorMessages } from "@/i18n/research/catalogues/signing-inspector";
 import type { DecodedOperation } from "@/server/research/signing-inspector/schema";
 
 /**
@@ -9,6 +11,8 @@ import type { DecodedOperation } from "@/server/research/signing-inspector/schem
  * worse than no list at all.
  */
 export function OperationList({ operations }: { operations: DecodedOperation[] }) {
+  const t = useResearchMessages(signingInspectorMessages);
+
   if (operations.length === 0) return null;
 
   return (
@@ -18,7 +22,7 @@ export function OperationList({ operations }: { operations: DecodedOperation[] }
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full border border-white/12 px-2 py-0.5 text-xs text-white/54">#{operation.index + 1}</span>
             <span className="font-mono text-sm text-white/80">{operation.type}</span>
-            {operation.supported ? null : <StatusBadge tone="neutral">Not interpreted</StatusBadge>}
+            {operation.supported ? null : <StatusBadge tone="neutral">{t("operations.notInterpreted")}</StatusBadge>}
           </div>
 
           <p className="mt-2 text-sm leading-6 text-white/70">{operation.summary}</p>

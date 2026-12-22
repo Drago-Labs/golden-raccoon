@@ -1,5 +1,8 @@
 "use client";
 
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { socialCoordinationMessages } from "@/i18n/research/catalogues/social-coordination";
 import type { ParticipationRow } from "@/server/research/social-coordination/schema";
 
 /**
@@ -10,28 +13,25 @@ import type { ParticipationRow } from "@/server/research/social-coordination/sch
  * about any account.
  */
 export function ParticipationTable({ participation }: { participation: ParticipationRow[] }) {
+  const t = useResearchMessages(socialCoordinationMessages);
+
   if (participation.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        No analysable observation carried an author key.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("participation.empty")}</WorkbenchEmpty>;
   }
 
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
         <caption className="py-2 text-left text-xs text-subtle">
-          Messages per author account. Keys are opaque values supplied with the observations; no account is identified or
-          characterised.
+          {t("participation.caption")}
         </caption>
         <thead>
           <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-subtle">
-            <th scope="col" className="py-2 pr-3">Author key</th>
-            <th scope="col" className="py-2 pr-3">Messages</th>
-            <th scope="col" className="py-2 pr-3">Share</th>
-            <th scope="col" className="py-2 pr-3">Repeat clusters</th>
-            <th scope="col" className="py-2 pr-3">Active between</th>
+            <th scope="col" className="py-2 pr-3">{t("participation.authorKey")}</th>
+            <th scope="col" className="py-2 pr-3">{t("participation.messages")}</th>
+            <th scope="col" className="py-2 pr-3">{t("participation.share")}</th>
+            <th scope="col" className="py-2 pr-3">{t("participation.repeatClusters")}</th>
+            <th scope="col" className="py-2 pr-3">{t("participation.activeBetween")}</th>
           </tr>
         </thead>
         <tbody>
@@ -48,7 +48,7 @@ export function ParticipationTable({ participation }: { participation: Participa
                     <span className="block font-mono text-[11px] text-subtle">{row.lastPostedAt}</span>
                   </>
                 ) : (
-                  <span className="text-subtle">No readable timestamps</span>
+                  <span className="text-subtle">{t("participation.noTimestamps")}</span>
                 )}
               </td>
             </tr>

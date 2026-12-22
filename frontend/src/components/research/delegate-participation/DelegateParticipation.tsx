@@ -1,12 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useState } from "react";
 import { CoverageNotice } from "./CoverageNotice";
 import { DelegateTable } from "./DelegateTable";
 import { DelegationChangeList } from "./DelegationChangeList";
 import { GovernanceSelector } from "./GovernanceSelector";
-import { PowerChart } from "./PowerChart";
 import { useWorkbenchState } from "./useWorkbenchState";
+
+const PowerChart = dynamic(() => import("./PowerChart").then((module) => module.PowerChart), { ssr: false });
 
 /** The delegate participation workspace: governance, delegates, power, changes, coverage. */
 export function DelegateParticipation() {

@@ -1,6 +1,11 @@
 "use client";
 
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { riskExplanationsMessages } from "@/i18n/research/catalogues/risk-explanations";
+import type { en } from "@/i18n/research/catalogues/risk-explanations/en";
+import type { NamespaceKey, Translator } from "@/i18n/research/core";
 import type { ExplanationContribution } from "@/server/research/risk-explanations/schema";
 
 const evidenceTone = {
@@ -10,12 +15,21 @@ const evidenceTone = {
   unlinked: "neutral",
 } as const;
 
-const evidenceLabel = {
-  resolved: "Source linked",
-  ambiguous: "Ambiguous source",
-  label_only: "Label only",
-  unlinked: "No source named",
-} as const;
+const directionKey = {
+  risk_increase: "direction.risk_increase",
+  risk_decrease: "direction.risk_decrease",
+  neutral: "direction.neutral",
+} satisfies Record<string, NamespaceKey<typeof riskExplanationsMessages>>;
+
+/**
+ * The reader-facing name of a factor direction. The report types the field as
+ * a plain string, so a value outside the known set is shown as recorded.
+ */
+export function directionLabel(t: Translator<typeof en>, direction: string): string {
+  return Object.hasOwn(directionKey, direction)
+    ? t(directionKey[direction as keyof typeof directionKey])
+    : direction.replace(/_/g, " ");
+}
 
 /**
  * Tabular view of every contribution.
@@ -35,12 +49,10 @@ export function ContributionTable({
   onSelect?: (key: string) => void;
   caption: string;
 }) {
+  const t = useResearchMessages(riskExplanationsMessages);
+
   if (contributions.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        No contribution matches the active filter. Critical blockers stay listed above regardless of filtering.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("table.empty")}</WorkbenchEmpty>;
   }
 
   return (
@@ -49,12 +61,12 @@ export function ContributionTable({
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-subtle">
-            <th scope="col" className="py-2 pr-3">Factor</th>
-            <th scope="col" className="py-2 pr-3">Agent</th>
-            <th scope="col" className="py-2 pr-3">Category</th>
-            <th scope="col" className="py-2 pr-3">Kind</th>
-            <th scope="col" className="py-2 pr-3">Recorded impact</th>
-            <th scope="col" className="py-2 pr-3">Evidence</th>
+            <th scope="col" className="py-2 pr-3">{t("table.factor")}</th>
+            <th scope="col" className="py-2 pr-3">{t("table.agent")}</th>
+            <th scope="col" className="py-2 pr-3">{t("table.category")}</th>
+            <th scope="col" className="py-2 pr-3">{t("table.kind")}</th>
+            <th scope="col" className="py-2 pr-3">{t("table.recordedImpact")}</th>
+            <th scope="col" className="py-2 pr-3">{t("table.evidence")}</th>
           </tr>
         </thead>
         <tbody>
@@ -75,7 +87,7 @@ export function ContributionTable({
                 </button>
                 {contribution.critical ? (
                   <span className="ml-2 rounded border border-red-300/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-200">
-                    Critical
+                    {t("table.critical")}
                   </span>
                 ) : null}
                 <span className="mt-1 block text-xs font-normal text-subtle">{contribution.detail}</span>
@@ -86,24 +98,28 @@ export function ContributionTable({
               </td>
               <td className="py-2 pr-3 text-xs">{contribution.category}</td>
               <td className="py-2 pr-3 text-xs">
-                {contribution.kind === "scored" ? "Scored" : "Descriptive"}
+                {t(`kind.${contribution.kind}`)}
               </td>
               <td className="py-2 pr-3 text-xs tabular-nums">
                 {contribution.impact === null ? (
-                  <span className="text-subtle">Not recorded</span>
+                  <span className="text-subtle">{t("table.notRecorded")}</span>
                 ) : (
                   <>
                     {contribution.impact}
                     <span className="block text-[11px] text-subtle">
-                      {contribution.direction.replace(/_/g, " ")}
-                      {contribution.weight === null ? " · no weight" : ` · weight ${contribution.weight}`}
+                      {contribution.weight === null
+                        ? t("table.directionNoWeight", { direction: directionLabel(t, contribution.direction) })
+                        : t("table.directionWeight", {
+                            direction: directionLabel(t, contribution.direction),
+                            weight: contribution.weight,
+                          })}
                     </span>
                   </>
                 )}
               </td>
               <td className="py-2 pr-3 text-xs">
                 <StatusBadge tone={evidenceTone[contribution.evidence.state]}>
-                  {evidenceLabel[contribution.evidence.state]}
+                  {t(`evidenceState.${contribution.evidence.state}`)}
                 </StatusBadge>
                 {contribution.evidence.claimedLabel ? (
                   <span className="mt-1 block text-[11px] text-subtle">{contribution.evidence.claimedLabel}</span>

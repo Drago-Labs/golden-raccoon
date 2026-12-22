@@ -1,0 +1,42 @@
+name: Feature · token comparison
+
+on:
+  pull_request:
+    paths:
+      - "frontend/src/server/research/token-comparison/**"
+      - "frontend/src/components/research/token-comparison/**"
+      - "frontend/src/app/insights/token-comparison/**"
+      - "frontend/src/app/api/insights/token-comparison/**"
+      - "frontend/tests/features/token-comparison/**"
+      - ".github/workflows/feature-token-comparison.yml"
+  push:
+    branches: [main]
+
+concurrency:
+  group: feature-token-comparison-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  focused-suite:
+    name: token-comparison focused suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Run focused suite
+        working-directory: frontend
+        run: npx vitest run tests/features/token-comparison

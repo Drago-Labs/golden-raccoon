@@ -40,7 +40,7 @@ export async function getSnapshotStorageAdapter(): Promise<IStorageAdapter> {
   return adapterGlobal.__goldenRaccoonSnapshotAdapter;
 }
 
-function boundedTtl(value?: number): number {
+export function boundedTtl(value?: number): number {
   if (value === undefined) return DEFAULT_TTL_SECONDS;
   if (!Number.isFinite(value)) throw new TypeError("Snapshot TTL must be finite.");
   return Math.min(MAX_TTL_SECONDS, Math.max(MIN_TTL_SECONDS, Math.round(value)));

@@ -169,6 +169,7 @@ function labelForTrigger(trigger: AlertTriggerType): string {
     case "stellar_clawback": return "Stellar clawback enabled";
     case "stellar_trustline": return "Stellar trustline risk";
     case "stellar_contract_ttl": return "Stellar contract TTL risk";
+    case "workbench_finding_changed": return "Research finding changed";
     case "rpc_degradation": return "Source degradation";
     default: return "Risk signal";
   }
@@ -184,7 +185,7 @@ function formatNumber(value: number): string {
 
 export function buildAlertMessage(
   rule: Pick<AlertRule, "triggerType">,
-  observation: Pick<AlertObservation, "observationKey" | "value">,
+  observation: Pick<AlertObservation, "observationKey" | "value" | "evidence">,
   direction: AlertObservationDirection,
 ): string {
   const base = labelForTrigger(rule.triggerType);
@@ -193,6 +194,9 @@ export function buildAlertMessage(
     return `${base} dropped to ${formatNumber(observation.value)} (${observation.observationKey}).`;
   }
 
+  if (rule.triggerType === "workbench_finding_changed") {
+    return `${observation.evidence.label}: ${observation.evidence.detail}`;
+  }
   return `${base} reached ${formatNumber(observation.value)} (${observation.observationKey}).`;
 }
 
@@ -225,7 +229,10 @@ export function decideObservation(
   rule: AlertRule,
   now: Date = new Date(),
 ): DecisionResult {
-  const matchesKey = !rule.observationKey || rule.observationKey === observation.observationKey;
+  const matchesKey = observation.triggerType === "workbench_finding_changed"
+    ? !!rule.observationKey && (rule.observationKey === observation.evidence.meta?.selector ||
+      rule.observationKey === observation.evidence.meta?.workbench)
+    : !rule.observationKey || rule.observationKey === observation.observationKey;
 
   if (!rule.enabled) return { decision: "rule_disabled", reasoning: "Rule disabled." };
   if (rule.triggerType !== observation.triggerType) return { decision: "trigger_mismatch", reasoning: "Trigger type mismatch." };

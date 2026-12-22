@@ -1,0 +1,93 @@
+import type { Translation } from "../../core";
+import type { en } from "./en";
+
+export const tr = {
+  "page.title": "Anlık görüntü karşılaştırması",
+  "page.description":
+    "Kaydedilmiş iki risk anlık görüntüsünü karşılaştırın ve gerçek değişiklikleri kaybedilen kanıttan ayırın.",
+  "page.intro":
+    "Aynı ağdaki aynı varlığa ait, değiştirilemez iki risk anlık görüntüsünü karşılaştırır. Anlatı öğeleri listedeki sıralarına göre değil, içeriklerine göre eşleştirilir; raporlamayı bırakan bir kaynak da asla giderilmiş bir risk olarak değil, kaybedilen kapsam olarak gösterilir. Karşılaştırma salt okunurdur: hiçbir anlık görüntü yazmaz, hiçbir geçerlilik süresini uzatmaz ve hiçbir iptali atlatmaz.",
+
+  "status.loading": "İki anlık görüntü karşılaştırılıyor.",
+  "status.failed": "Karşılaştırma başarısız oldu: {message}",
+  "status.identical": "Karşılaştırma hazır. İki gözlem esas itibarıyla aynı.",
+  "status.ready": "Karşılaştırma hazır. {changed} anlatı değişikliği ve {lost} kaybedilen kaynak.",
+
+  "state.idle": "Henüz karşılaştırma yok. Aynı ağdaki aynı varlık için iki anlık görüntü kimliği girin.",
+  "state.loading": "Anlık görüntüler karşılaştırılıyor…",
+  "error.title": "Bu anlık görüntüler karşılaştırılamadı.",
+  "error.fallback": "Anlık görüntüler karşılaştırılamadı.",
+  "error.network": "Karşılaştırma isteği tamamlanamadı.",
+
+  "label.earlier": "Önceki",
+  "label.later": "Sonraki",
+  "label.earlierAt": "Önceki · {time}",
+  "label.laterAt": "Sonraki · {time}",
+
+  "selector.heading": "İki anlık görüntü seçin",
+  "selector.earlierId": "Önceki anlık görüntü kimliği",
+  "selector.laterId": "Sonraki anlık görüntü kimliği",
+  "selector.placeholder": "snapshot_…",
+  "selector.missing": "Her iki anlık görüntü kimliğini de girin.",
+  "selector.same": "İki farklı anlık görüntü seçin.",
+  "selector.comparing": "Karşılaştırılıyor…",
+  "selector.compare": "Anlık görüntüleri karşılaştır",
+  "selector.note":
+    "Kimlikler her karşılaştırmada bir kez okunur ve bu sayfa tarafından asla saklanmaz. Karşılaştırma hiçbir anlık görüntü yazmaz; bir geçerlilik süresini uzatamaz ve bir iptali atlatamaz.",
+
+  "subject.heading": "{network} üzerinde {symbol}",
+  "subject.earlier": "Önceki gözlem",
+  "subject.later": "Sonraki gözlem",
+  "subject.coverage": "Kapsam: {state}. {note}",
+  "subject.identical": "Esaslı bir fark yok. Puan, karar, anlatı öğeleri ve kanıt kaynaklarının tümü eşleşiyor.",
+  "coverageState.complete": "tam",
+  "coverageState.partial": "kısmi",
+  "coverageState.empty": "boş",
+  "showUnchanged": "Değişmeyen satırları göster",
+
+  "scores.heading": "Puanlar ve karar",
+  "scores.caption": "İki gözlem arasındaki puan ve karar farkları",
+  "scores.measure": "Ölçüt",
+  "scores.change": "Değişiklik",
+  "scores.buyRisk": "Alım riski",
+  "scores.confidence": "Güven",
+  "scores.verdict": "Karar",
+  "scores.notObservable": "Gözlemlenemiyor",
+  "scores.changed": "Değişti",
+  "scores.unchanged": "Değişmedi",
+  "direction.increase": "Arttı",
+  "direction.decrease": "Azaldı",
+  "direction.unchanged": "Değişmedi",
+  "direction.unknown_to_known": "Gözlemlenebilir hale geldi",
+  "direction.known_to_unknown": "Artık gözlemlenemiyor",
+  "direction.unknown_both": "Hiç gözlemlenemedi",
+
+  "factors.heading": "Anlatı değişiklikleri",
+  "factors.none": "Hiçbir anlık görüntüde karşılaştırılacak bir anlatı öğesi yok.",
+  "factors.noDifference": "İki gözlem arasında farklılık gösteren bir anlatı öğesi yok.",
+  "factorStatus.added": "Eklendi",
+  "factorStatus.removed": "Kaldırıldı",
+  "factorStatus.changed": "Değişti",
+  "factorStatus.unchanged": "Değişmedi",
+  "factorStatus.ambiguous": "Belirsiz eşleşme",
+  "factors.topReason": "Başlıca gerekçe",
+  "factors.missingData": "Eksik veri",
+  "factors.notPresent": "Mevcut değil",
+  "factors.candidates": "Bu parmak izini paylaşan adaylar",
+
+  "sources.heading": "Kanıt kaynakları",
+  "sources.lost":
+    "Bu iki anlık görüntü arasında {count} kaynak artık gözlemlenemiyor. Azalan kapsam, giderilmiş bir riskle aynı şey değildir.",
+  "sources.none": "Hiçbir anlık görüntüde listelenmiş bir kanıt kaynağı yok.",
+  "sources.noDifference": "İki gözlem arasında farklılık gösteren bir kanıt kaynağı yok.",
+  "sources.caption": "İki gözlem arasındaki kanıt kaynağı farkları",
+  "sources.source": "Kaynak",
+  "sources.change": "Değişiklik",
+  "sources.absent": "Yok",
+  "sources.evidenceLost": "Kanıt kaybedildi",
+  "sourceStatus.added": "eklendi",
+  "sourceStatus.removed": "kaldırıldı",
+  "sourceStatus.changed": "değişti",
+  "sourceStatus.unchanged": "değişmedi",
+  "sourceStatus.ambiguous": "belirsiz",
+} satisfies Translation<typeof en>;

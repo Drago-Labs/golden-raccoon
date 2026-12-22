@@ -3,10 +3,11 @@ import { pathPaymentRequestSchema, inspectPathPayment } from "@/server/research/
 import { resolveWalletSession } from "@/server/security/walletSession";
 import { evaluateCapability } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const limited = checkRateLimit(request, { namespace: "path-payment:read", limit: 20, windowMs: 60_000 });
   if (limited) return limited;
 
@@ -38,3 +39,5 @@ export async function POST(request: Request) {
     headers: result.state === "unavailable" ? { "Retry-After": "15" } : undefined,
   });
 }
+
+export const POST = withWorkbenchMetrics("path-payment", handlePost);

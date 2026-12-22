@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Orbit, Shield, Hash, Fuel, Layers, Clock, FileText } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, Loader2, Orbit, Shield, Hash, Fuel, Layers, Clock, FileText } from "lucide-react";
 import { getStellarNetwork, normalizeStellarNetworkId } from "@/lib/stellar/config";
 import { useStellarWallet } from "@/providers/StellarWalletProvider";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
@@ -17,6 +17,9 @@ type PreviewData = {
   publisher: string;
   assetId: string;
   reportHash: string;
+  evidenceDigest?: string;
+  evidenceBundleJson?: string;
+  evidenceDigestOnChain?: boolean;
   expiresAt: number;
   fee: number;
   footprint: { readOnly: number; readWrite: number; hasRestoreEntry: boolean };
@@ -35,6 +38,9 @@ type VerifyOutcome = {
   onchainReportHash?: string;
   localReportHash?: string;
   hashMatch?: boolean;
+  onchainEvidenceDigest?: string;
+  localEvidenceDigest?: string;
+  evidenceDigestMatch?: boolean;
   detail: string;
 };
 
@@ -155,6 +161,7 @@ export function StellarRiskPublishButton({
           network: networkId,
           hash: submitted.hash,
           localReportHash: preview.reportHash,
+          localEvidenceDigest: preview.evidenceDigestOnChain ? preview.evidenceDigest : undefined,
           assetKey,
         }),
       });
@@ -186,6 +193,30 @@ export function StellarRiskPublishButton({
       setStage("failed");
     }
   }
+
+  // The downloaded file holds exactly the canonical bytes that were hashed, so
+  // `sha256sum` of the file equals the evidence digest.
+  function downloadEvidenceBundle() {
+    if (!preview?.evidenceBundleJson || !preview.evidenceDigest) return;
+    const url = URL.createObjectURL(new Blob([preview.evidenceBundleJson], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "evidence-bundle-" + preview.evidenceDigest.slice(0, 12) + ".json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const verificationHref = "/insights/registry-evidence?network=" + encodeURIComponent(networkId) + "&assetKey=" + encodeURIComponent(assetKey);
+  const evidenceBundleButton = preview?.evidenceBundleJson && preview.evidenceDigest ? (
+    <button
+      type="button"
+      onClick={downloadEvidenceBundle}
+      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 transition hover:bg-white/5"
+    >
+      <Download aria-hidden="true" className="h-4 w-4" />
+      Download evidence bundle
+    </button>
+  ) : null;
 
   const showStartButton = stage === "idle" || stage === "failed";
   const isSimulating = stage === "simulating";
@@ -236,6 +267,12 @@ export function StellarRiskPublishButton({
               <span className="flex items-center gap-1 text-white/60"><Hash className="h-3 w-3" /> Report hash</span>
               <span className="font-mono text-xs text-white/80" title={preview.reportHash}>{shortHex(preview.reportHash, 8)}</span>
             </div>
+            {preview.evidenceDigest && (
+              <div className="flex items-center justify-between rounded-md bg-black/24 px-3 py-2">
+                <span className="flex items-center gap-1 text-white/60"><Hash className="h-3 w-3" /> Evidence digest</span>
+                <span className="font-mono text-xs text-white/80" title={preview.evidenceDigest}>{shortHex(preview.evidenceDigest, 8)}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between rounded-md bg-black/24 px-3 py-2">
               <span className="flex items-center gap-1 text-white/60"><Fuel className="h-3 w-3" /> Fee</span>
               <span className="font-mono text-white">{preview.fee} stroops</span>
@@ -263,6 +300,14 @@ export function StellarRiskPublishButton({
               <span className="font-mono text-xs text-white/80" title={preview.contractId}>{shortHex(preview.contractId, 6)}</span>
             </div>
           </div>
+
+          {preview.evidenceDigest && preview.evidenceDigestOnChain === false && (
+            <div className="flex items-start gap-2 rounded-md bg-black/24 px-3 py-2 text-xs text-[#f2c86d]">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
+              <span>This registry deployment predates evidence digests. The result will be published without an on-chain evidence digest.</span>
+            </div>
+          )}
+          {evidenceBundleButton}
 
           {previewExpired ? (
             <div className="flex items-center gap-2 rounded-md bg-red-900/20 px-3 py-2 text-xs text-red-200">
@@ -317,6 +362,14 @@ export function StellarRiskPublishButton({
                 {verifyOutcome.hashMatch === true ? "Verified" : verifyOutcome.hashMatch === false ? "MISMATCH" : "Could not verify"}
               </span>
             </div>
+            {preview?.evidenceDigest && (
+              <div className="flex items-center justify-between rounded-md bg-black/24 px-3 py-2">
+                <span className="text-white/60">Evidence digest</span>
+                <span className={verifyOutcome.evidenceDigestMatch === true ? "text-emerald-300" : verifyOutcome.evidenceDigestMatch === false ? "text-red-300" : "text-white/60"}>
+                  {verifyOutcome.evidenceDigestMatch === true ? "Verified on chain" : verifyOutcome.evidenceDigestMatch === false ? "MISMATCH" : "Not recorded on chain"}
+                </span>
+              </div>
+            )}
             {verifyOutcome.ledger && (
               <div className="flex items-center justify-between rounded-md bg-black/24 px-3 py-2">
                 <span className="text-white/60">Ledger</span>
@@ -345,6 +398,24 @@ export function StellarRiskPublishButton({
               <ExternalLink className="h-3 w-3" />
               View transaction on Stellar explorer
             </a>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            {evidenceBundleButton}
+            <Link href={verificationHref} className="text-xs text-[#a99aff] underline underline-offset-2">
+              Verify an evidence bundle against this publication
+            </Link>
+          </div>
+
+          {verifyOutcome.evidenceDigestMatch === false && (
+            <div role="alert" className="flex items-start gap-2 rounded-md bg-red-900/20 px-3 py-2 text-xs text-red-200">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
+              <span>
+                Onchain evidence digest does not match the local evidence bundle.
+                Expected <code className="font-mono">{shortHex(verifyOutcome.localEvidenceDigest ?? "", 6)}</code>,
+                got <code className="font-mono">{shortHex(verifyOutcome.onchainEvidenceDigest ?? "", 6)}</code>.
+              </span>
+            </div>
           )}
 
           {verifyOutcome.hashMatch === false && (

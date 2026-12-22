@@ -1,14 +1,11 @@
 "use client";
 
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { newsLineageMessages } from "@/i18n/research/catalogues/news-lineage";
 import type { ArticleRef, CorroborationSummary, StoryCluster } from "@/server/research/news-lineage/schema";
 
-const stateLabel = {
-  corroborated: "Independently corroborated",
-  single_outlet: "One outlet",
-  syndication_only: "Syndication only",
-  indeterminate: "Indeterminate",
-} as const;
 
 const stateTone = {
   corroborated: "success",
@@ -17,14 +14,6 @@ const stateTone = {
   indeterminate: "neutral",
 } as const;
 
-const reasonLabel = {
-  same_canonical_url: "Same canonical URL",
-  declared_syndication: "Declared syndication",
-  exact_text_match: "Identical text",
-  near_duplicate_text: "Near-duplicate text",
-  distinct_reporting: "Distinct reporting",
-  insufficient_text: "Too little text",
-} as const;
 
 /**
  * Story lineages, with the reason each one was formed.
@@ -46,15 +35,12 @@ export function StoryClusters({
   selectedClusterId: string | null;
   onSelect: (clusterId: string) => void;
 }) {
+  const t = useResearchMessages(newsLineageMessages);
   const byId = new Map(articles.map((article) => [article.articleId, article]));
   const summaryById = new Map(corroboration.map((entry) => [entry.clusterId, entry]));
 
   if (clusters.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        No article evidence was supplied, so there is no lineage to show.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("clusters.empty")}</WorkbenchEmpty>;
   }
 
   return (
@@ -75,14 +61,16 @@ export function StoryClusters({
               className="w-full text-left focus-visible:outline-2 focus-visible:outline-[var(--color-brand)]"
             >
               <span className="flex flex-wrap items-center gap-2">
-                {summary ? <StatusBadge tone={stateTone[summary.state]}>{stateLabel[summary.state]}</StatusBadge> : null}
+                {summary ? <StatusBadge tone={stateTone[summary.state]}>{t(`clusterState.${summary.state}`)}</StatusBadge> : null}
                 <span className="text-sm font-medium">{cluster.headline}</span>
               </span>
               <span className="mt-1 block text-xs text-subtle">
-                {cluster.members.length} article{cluster.members.length === 1 ? "" : "s"} ·{" "}
-                {cluster.independentOutletCount} independent outlet
-                {cluster.independentOutletCount === 1 ? "" : "s"} · {cluster.syndicatedCopyCount} cop
-                {cluster.syndicatedCopyCount === 1 ? "y" : "ies"} · {cluster.unknownProvenanceCount} unknown
+                {[
+                  t("count.articles", { count: cluster.members.length }),
+                  t("count.independentOutlets", { count: cluster.independentOutletCount }),
+                  t("count.copies", { count: cluster.syndicatedCopyCount }),
+                  t("count.unknown", { count: cluster.unknownProvenanceCount }),
+                ].join(" · ")}
               </span>
             </button>
 
@@ -97,12 +85,12 @@ export function StoryClusters({
                     <li key={member.articleId} className="rounded-lg border border-white/10 px-3 py-2 text-xs">
                       <span className="flex flex-wrap items-center gap-2">
                         <StatusBadge tone={article?.role === "independent" ? "success" : "neutral"}>
-                          {article?.role.replace(/_/g, " ") ?? "unknown"}
+                          {article ? t(`role.${article.role}`) : t("clusters.unknownRole")}
                         </StatusBadge>
-                        <span className="font-medium">{article?.domain ?? "unknown outlet"}</span>
-                        <span className="text-subtle">{reasonLabel[member.reason]}</span>
+                        <span className="font-medium">{article?.domain ?? t("clusters.unknownOutlet")}</span>
+                        <span className="text-subtle">{t(`reason.${member.reason}`)}</span>
                         {member.similarity !== null ? (
-                          <span className="text-subtle">similarity {member.similarity}</span>
+                          <span className="text-subtle">{t("clusters.similarity", { value: member.similarity })}</span>
                         ) : null}
                       </span>
                       <span className="mt-1 block">{article?.title}</span>
@@ -110,7 +98,7 @@ export function StoryClusters({
                       <span className="mt-1 block text-subtle">{article?.roleReason}</span>
                       {article?.originalId ? (
                         <span className="mt-1 block font-mono text-[11px] text-subtle">
-                          provider id {article.originalId}
+                          {t("clusters.providerId", { id: article.originalId })}
                         </span>
                       ) : null}
                     </li>

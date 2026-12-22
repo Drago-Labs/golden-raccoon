@@ -1,3 +1,4 @@
+import type { ResearchRun, ScheduledWorkbench } from "./research/scheduled-watchlist/model";
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 
 export type AgentStatus =
@@ -688,6 +689,9 @@ export type WatchlistEntry = {
   latestScore?: number;
   latestStatus?: WatchlistScanRun["status"];
   successfulScanRunIds?: string[];
+  researchWorkbenches?: ScheduledWorkbench[];
+  researchNextAt?: string;
+  researchHistory?: ResearchRun[];
 };
 
 export type WatchlistScanRun = {
@@ -1188,6 +1192,7 @@ export type AlertTriggerType =
   | "stellar_clawback"
   | "stellar_trustline"
   | "stellar_contract_ttl"
+  | "workbench_finding_changed"
   | "rpc_degradation";
 
 export type AlertDeliveryChannel = "in_app" | "email" | "telegram" | "discord";

@@ -3,11 +3,12 @@ import { authorizeOperator } from "@/server/research/provider-schema-drift/auth"
 import { DRIFT_LIMITS, DriftError } from "@/server/research/provider-schema-drift/schema";
 import { analyseProviderDrift } from "@/server/research/provider-schema-drift/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /** Operator-only provider schema-drift report. */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const auth = authorizeOperator(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status, headers: { "cache-control": "no-store" } });
@@ -49,3 +50,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "drift_analysis_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("provider-schema-drift", handlePost);

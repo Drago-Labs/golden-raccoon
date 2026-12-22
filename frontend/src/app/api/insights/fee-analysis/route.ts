@@ -5,6 +5,7 @@ import { FEE_LIMITS, FeeAnalysisError, type FeeReader } from "@/server/research/
 import { createEvmReceiptSource } from "@/server/research/fee-analysis/evmReceipt";
 import { createStellarMetaSource } from "@/server/research/fee-analysis/stellarMeta";
 import { analyseFees } from "@/server/research/fee-analysis/service";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Wallet-scoped, read-only fee analysis.
@@ -26,7 +27,7 @@ function productionReader(): FeeReader {
   return { readEvmReceipt, readStellarMeta };
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "fee-analysis", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -71,3 +72,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "fee_analysis_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("fee-analysis", handlePost);

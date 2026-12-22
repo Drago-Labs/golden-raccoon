@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createHorizonHolderReader } from "@/server/research/stellar-holders/holderReader";
 import { HOLDER_LIMITS, HolderDistributionError, measureHolderDistribution } from "@/server/research/stellar-holders";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only holder distribution for one issued classic asset.
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "stellar-holders", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) return rateLimited;
@@ -70,3 +71,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withWorkbenchMetrics("stellar-holders", handlePost);

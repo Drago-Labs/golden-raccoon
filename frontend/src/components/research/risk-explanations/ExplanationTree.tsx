@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useResearchMessages } from "@/i18n/research/client";
+import { riskExplanationsMessages } from "@/i18n/research/catalogues/risk-explanations";
+import type { NamespaceKey } from "@/i18n/research/core";
 import type { ExplanationNode } from "@/server/research/risk-explanations/schema";
 
 type FlatNode = {
@@ -17,6 +20,14 @@ const severityMark: Record<string, string> = {
   medium: "~",
   low: "·",
 };
+
+/** Severity values the catalogue names. Any other value is shown as the report recorded it. */
+const severityKey = {
+  critical: "severity.critical",
+  high: "severity.high",
+  medium: "severity.medium",
+  low: "severity.low",
+} satisfies Record<string, NamespaceKey<typeof riskExplanationsMessages>>;
 
 function flatten(
   node: ExplanationNode,
@@ -54,6 +65,7 @@ export function ExplanationTree({
   onSelectContribution?: (contributionKey: string) => void;
   selectedKey?: string | null;
 }) {
+  const t = useResearchMessages(riskExplanationsMessages);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set([root.id, "blockers"]));
   const [activeId, setActiveId] = useState<string>(root.id);
   const itemRefs = useRef(new Map<string, HTMLLIElement>());
@@ -136,13 +148,14 @@ export function ExplanationTree({
   return (
     <ul
       role="tree"
-      aria-label="Risk explanation drill-down"
+      aria-label={t("tree.label")}
       className="space-y-1 text-sm"
       onKeyDown={handleKeyDown}
     >
       {rows.map((row) => {
         const isActive = row.node.id === activeId;
         const isSelected = Boolean(row.node.contributionKey && row.node.contributionKey === selectedKey);
+        const severity = row.node.severity;
 
         return (
           <li
@@ -181,7 +194,14 @@ export function ExplanationTree({
               {row.node.severity ? (
                 <span className="font-mono text-xs text-subtle">
                   <span aria-hidden="true">{severityMark[row.node.severity] ?? "·"}</span>
-                  <span className="sr-only">{`severity ${row.node.severity}`}</span>
+                  <span className="sr-only">
+                    {t("tree.severity", {
+                      severity:
+                        severity && Object.hasOwn(severityKey, severity)
+                          ? t(severityKey[severity as keyof typeof severityKey])
+                          : (severity ?? ""),
+                    })}
+                  </span>
                 </span>
               ) : null}
               <span className="font-medium">{row.node.label}</span>

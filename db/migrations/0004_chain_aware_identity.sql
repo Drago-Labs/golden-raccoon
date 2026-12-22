@@ -1,8 +1,8 @@
+-- Moved from frontend/src/server/storage/migrations/20260728_chain_aware_identity.sql
 -- Issue #21: chain-aware identity backfill.
 -- Safe to run repeatedly. Existing EVM values are preserved byte-for-byte;
 -- only new discriminator/network columns and deterministic asset keys are added.
 
-begin;
 
 alter table wallets add column if not exists chain_family text;
 alter table wallets add column if not exists network text;
@@ -195,6 +195,21 @@ alter table user_rules alter column network set not null;
 
 alter table wallets drop constraint if exists wallets_address_key;
 alter table token_identities drop constraint if exists token_identities_identity_key_key;
+-- The storage schema adds lifecycle/observation FKs on transactions.tx_hash.
+-- Drop those FKs before removing the global unique constraint they depend on.
+do $chain_identity_tx_hash$
+begin
+  if to_regclass('public.transaction_lifecycle_events') is not null then
+    alter table transaction_lifecycle_events
+      drop constraint if exists transaction_lifecycle_events_transaction_hash_fkey;
+  end if;
+  if to_regclass('public.transaction_observations') is not null then
+    alter table transaction_observations
+      drop constraint if exists transaction_observations_transaction_hash_fkey;
+  end if;
+end
+$chain_identity_tx_hash$;
+
 alter table transactions drop constraint if exists transactions_tx_hash_key;
 alter table user_rules drop constraint if exists user_rules_wallet_address_key;
 
@@ -295,4 +310,3 @@ select 'duplicate_transactions', count(*) from (
   having count(*) > 1
 ) duplicates;
 
-commit;

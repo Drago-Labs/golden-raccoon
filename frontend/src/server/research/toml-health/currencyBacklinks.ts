@@ -1,13 +1,13 @@
-import { Server } from "@stellar/stellar-sdk";
+import { Horizon } from "@stellar/stellar-sdk";
 import { TOML_HEALTH_LIMITS } from "./limits";
 import type { CurrencyBacklink } from "./schema";
 
 export type CurrencyDeps = {
-  loadAccount: (server: Server, issuer: string) => Promise<{ home_domain?: string } | null>;
+  loadAccount: (server: Horizon.Server, issuer: string) => Promise<{ home_domain?: string } | null>;
 };
 
 const productionCurrency: CurrencyDeps = {
-  loadAccount: async (server: Server, issuer: string) => {
+  loadAccount: async (server: Horizon.Server, issuer: string) => {
     try {
       const account = await server.loadAccount(issuer);
       return { home_domain: account.home_domain };
@@ -27,7 +27,7 @@ export async function checkCurrencyBacklinks(
     return [];
   }
 
-  const server = new Server("https://horizon.stellar.org");
+  const server = new Horizon.Server("https://horizon.stellar.org");
   const results: CurrencyBacklink[] = [];
 
   for (const currency of currencies.slice(0, TOML_HEALTH_LIMITS.maxCurrencies)) {

@@ -1,12 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
+import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { exposureMapMessages } from "@/i18n/research/catalogues/exposure-map";
 import { ConcentrationPanel } from "./ConcentrationPanel";
 import { CoveragePanel } from "./CoveragePanel";
 import { DependencyTable } from "./DependencyTable";
-import { ExposureGraph } from "./ExposureGraph";
 import type { ExposureMap as Map_ } from "@/server/research/exposure-map/schema";
+
+const ExposureGraph = dynamic(() => import("./ExposureGraph").then((module) => module.ExposureGraph), { ssr: false });
 
 type FetchState =
   | { status: "idle" }
@@ -75,6 +81,7 @@ function ExposureSession({
   endpoint: string;
   portfolioEndpoint: string;
 }) {
+  const t = useResearchMessages(exposureMapMessages);
   const [state, setState] = useState<FetchState>({ status: "idle" });
   const [view, setView] = useState<"table" | "graph">("table");
   const generation = useRef(0);
@@ -100,7 +107,7 @@ function ExposureSession({
           if (requestGeneration !== generation.current) return null;
 
           if (!portfolio.ok) {
-            setState({ status: "error", code: "portfolio_unavailable", message: "The portfolio could not be loaded for this wallet." });
+            setState({ status: "error", code: "portfolio_unavailable", message: t("error.portfolio") });
             return null;
           }
 
@@ -137,7 +144,7 @@ function ExposureSession({
           setState({
             status: "error",
             code: typeof payload?.error === "string" ? payload.error : "exposure_map_failed",
-            message: typeof payload?.message === "string" ? payload.message : "The exposure map could not be built.",
+            message: typeof payload?.message === "string" ? payload.message : t("error.title"),
           });
           return;
         }
@@ -146,13 +153,13 @@ function ExposureSession({
       })
       .catch(() => {
         if (requestGeneration !== generation.current) return;
-        setState({ status: "error", code: "network_error", message: "The analysis request could not be completed." });
+        setState({ status: "error", code: "network_error", message: t("error.network") });
       });
 
     return () => {
       generation.current += 1;
     };
-  }, [endpoint, input, network, portfolioEndpoint, sessionKey, walletAddress]);
+  }, [endpoint, input, network, portfolioEndpoint, sessionKey, t, walletAddress]);
 
   const map = state.status === "ready" ? state.map : null;
 
@@ -166,11 +173,15 @@ function ExposureSession({
 
   const statusMessage =
     state.status === "loading"
-      ? "Building the exposure map."
+      ? t("status.loading")
       : state.status === "error"
-        ? `Exposure map failed: ${state.message}`
+        ? t("status.failed", { message: state.message })
         : map
-          ? `Exposure map ready. ${map.groups.length} shared dependencies across ${map.coverage.holdingCount} holdings. Coverage is ${map.coverage.state}.`
+          ? t("status.ready", {
+              groups: map.groups.length,
+              holdings: map.coverage.holdingCount,
+              state: t(`coverageState.${map.coverage.state}`),
+            })
           : "";
 
   return (
@@ -178,38 +189,29 @@ function ExposureSession({
       <LiveRegion message={statusMessage} />
 
       {state.status === "idle" ? (
-        <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-          No wallet is selected. Open this map from the wallet portfolio card to see which holdings share an issuer,
-          protocol or underlying asset.
-        </p>
+        <WorkbenchEmpty>{t("state.idle")}</WorkbenchEmpty>
       ) : null}
 
       {state.status === "loading" ? (
-        <p role="status" className="rounded-xl border border-white/10 px-4 py-6 text-sm text-subtle">
-          Building the exposure map…
-        </p>
+        <WorkbenchLoading>{t("state.loading")}</WorkbenchLoading>
       ) : null}
 
       {state.status === "error" ? (
-        <div role="alert" className="rounded-xl border border-red-300/35 bg-red-400/8 px-4 py-4 text-sm text-red-200">
-          <p className="font-semibold">The exposure map could not be built.</p>
-          <p className="mt-1 text-xs">{state.message}</p>
-          <p className="mt-1 font-mono text-[11px] opacity-80">{state.code}</p>
-        </div>
+        <WorkbenchError title={t("error.title")} message={state.message} code={state.code} />
       ) : null}
 
       {map ? (
         <>
           <section aria-labelledby="exposure-subject-heading" className="rounded-xl border border-white/10 p-4">
             <h2 id="exposure-subject-heading" className="text-sm font-semibold">
-              {map.groups.length} shared {map.groups.length === 1 ? "dependency" : "dependencies"} on {map.network}
+              {t("subject.heading", { count: map.groups.length, network: map.network })}
             </h2>
             <p className="mt-1 break-all font-mono text-[11px] text-subtle">{map.walletAddress}</p>
-            <p className="mt-1 text-xs text-subtle">Observed at {map.observedAt}</p>
+            <p className="mt-1 text-xs text-subtle">{t("subject.observedAt", { time: map.observedAt })}</p>
           </section>
 
           <section aria-labelledby="exposure-groups-heading">
-            <h2 id="exposure-groups-heading" className="text-sm font-semibold">Grouped exposure</h2>
+            <h2 id="exposure-groups-heading" className="text-sm font-semibold">{t("groups.heading")}</h2>
             <div className="mt-3">
               <ConcentrationPanel groups={map.groups} />
             </div>
@@ -217,15 +219,15 @@ function ExposureSession({
 
           <section aria-labelledby="exposure-dependencies-heading">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="exposure-dependencies-heading" className="text-sm font-semibold">Dependencies</h2>
-              <div role="group" aria-label="Dependency view" className="flex gap-2">
+              <h2 id="exposure-dependencies-heading" className="text-sm font-semibold">{t("dependencies.heading")}</h2>
+              <div role="group" aria-label={t("dependencies.viewLabel")} className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setView("table")}
                   aria-pressed={view === "table"}
                   className={`rounded-full border px-3 py-1.5 text-xs ${view === "table" ? "border-[var(--color-brand)]" : "border-white/15 text-subtle"}`}
                 >
-                  Table
+                  {t("dependencies.viewTable")}
                 </button>
                 <button
                   type="button"
@@ -233,13 +235,12 @@ function ExposureSession({
                   aria-pressed={view === "graph"}
                   className={`rounded-full border px-3 py-1.5 text-xs ${view === "graph" ? "border-[var(--color-brand)]" : "border-white/15 text-subtle"}`}
                 >
-                  Diagram
+                  {t("dependencies.viewDiagram")}
                 </button>
               </div>
             </div>
             <p className="mt-1 text-xs text-subtle">
-              The table is the canonical view and always remains available. The diagram is decorative and carries no
-              information the table omits.
+              {t("dependencies.note")}
             </p>
             <div className="mt-3 space-y-4">
               {view === "graph" ? <ExposureGraph nodes={map.nodes} edges={map.edges} /> : null}

@@ -1,15 +1,11 @@
 "use client";
 
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { evidenceCoverageMessages } from "@/i18n/research/catalogues/evidence-coverage";
 import type { ClaimCoverage } from "@/server/research/evidence-coverage/schema";
 
-const stateLabel: Record<ClaimCoverage["state"], string> = {
-  corroborated: "Corroborated",
-  single_family: "One source family",
-  incomparable: "Not comparable",
-  contradicted: "Contradicted",
-  uncovered: "Uncovered",
-};
 
 const stateTone: Record<ClaimCoverage["state"], "success" | "warning" | "danger" | "neutral"> = {
   corroborated: "success",
@@ -35,27 +31,25 @@ export function ClaimCoverageTable({
   selectedClaimId: string | null;
   onSelect: (claimId: string) => void;
 }) {
+  const t = useResearchMessages(evidenceCoverageMessages);
+
   if (claims.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        This report carries no claims, so there is no coverage to assess.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("claims.empty")}</WorkbenchEmpty>;
   }
 
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
         <caption className="py-2 text-left text-xs text-subtle">
-          Coverage per claim. Independent families, not observation count, decide whether a claim is corroborated.
+          {t("claims.caption")}
         </caption>
         <thead>
           <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-subtle">
-            <th scope="col" className="py-2 pr-3">Claim</th>
-            <th scope="col" className="py-2 pr-3">Independent families</th>
-            <th scope="col" className="py-2 pr-3">Observations</th>
-            <th scope="col" className="py-2 pr-3">Freshness</th>
-            <th scope="col" className="py-2 pr-3">Coverage</th>
+            <th scope="col" className="py-2 pr-3">{t("claims.claim")}</th>
+            <th scope="col" className="py-2 pr-3">{t("claims.independentFamilies")}</th>
+            <th scope="col" className="py-2 pr-3">{t("claims.observations")}</th>
+            <th scope="col" className="py-2 pr-3">{t("claims.freshness")}</th>
+            <th scope="col" className="py-2 pr-3">{t("claims.coverage")}</th>
           </tr>
         </thead>
         <tbody>
@@ -81,22 +75,22 @@ export function ClaimCoverageTable({
                 {claim.independentFamilyCount}
                 {claim.redundantObservationCount > 0 ? (
                   <span className="block text-subtle">
-                    {claim.redundantObservationCount} repeat{claim.redundantObservationCount === 1 ? "" : "s"} a counted family
+                    {t("claims.redundant", { count: claim.redundantObservationCount })}
                   </span>
                 ) : null}
               </td>
               <td className="py-2 pr-3 text-xs tabular-nums">
                 {claim.observationIds.length}
                 <span className="block text-subtle">
-                  {claim.connectedCount} connected · {claim.unavailableCount} unavailable
+                  {t("claims.connectedUnavailable", { connected: claim.connectedCount, unavailable: claim.unavailableCount })}
                 </span>
               </td>
               <td className="py-2 pr-3 text-xs tabular-nums">
-                {claim.freshCount} fresh · {claim.staleCount} stale
-                <span className="block text-subtle">{claim.unknownFreshnessCount} unknown age</span>
+                {t("claims.freshStale", { fresh: claim.freshCount, stale: claim.staleCount })}
+                <span className="block text-subtle">{t("claims.unknownAge", { count: claim.unknownFreshnessCount })}</span>
               </td>
               <td className="py-2 pr-3 text-xs">
-                <StatusBadge tone={stateTone[claim.state]}>{stateLabel[claim.state]}</StatusBadge>
+                <StatusBadge tone={stateTone[claim.state]}>{t(`claimState.${claim.state}`)}</StatusBadge>
                 <span className="mt-1 block text-subtle">{claim.note}</span>
               </td>
             </tr>

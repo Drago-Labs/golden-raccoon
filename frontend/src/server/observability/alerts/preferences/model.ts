@@ -59,6 +59,7 @@ const TRIGGER_CATEGORY: Record<AlertTriggerType, AlertCategory> = {
   stellar_trustline: "stellar",
   stellar_contract_ttl: "stellar",
   rpc_degradation: "infrastructure",
+  workbench_finding_changed: "stellar",
 };
 
 /**

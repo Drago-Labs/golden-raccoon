@@ -7,6 +7,9 @@ import type { AlertRule, AlertSeverity, AlertTriggerType } from "@/server/types"
 import { useWalletSession } from "@/hooks/useWalletSession";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
 import Link from "next/link";
+import { findingSelectors, scheduledWorkbenches } from "@/server/research/scheduled-watchlist/model";
+
+const workbenchLabels = { "stellar-holders": "Holder distribution", "issuance-ledger": "Issuance ledger" };
 
 const triggerOptions: Array<{ value: AlertTriggerType; label: string; description: string; direction: "high_is_bad" | "low_is_bad" }> = [
   { value: "critical_risk", label: "Critical risk", description: "Trigger when AgentResult.riskScore ≥ threshold.", direction: "high_is_bad" },
@@ -21,6 +24,7 @@ const triggerOptions: Array<{ value: AlertTriggerType; label: string; descriptio
   { value: "stellar_clawback", label: "Stellar clawback", description: "Trigger when clawback flag is set on issuer.", direction: "high_is_bad" },
   { value: "stellar_trustline", label: "Stellar trustline risk", description: "Trigger when trustline is revocable.", direction: "high_is_bad" },
   { value: "stellar_contract_ttl", label: "Stellar contract TTL", description: "Trigger when ledger TTL buffer < threshold.", direction: "high_is_bad" },
+  { value: "workbench_finding_changed", label: "Research finding changed", description: "Notify when a scheduled watchlist check records a changed finding.", direction: "high_is_bad" },
   { value: "rpc_degradation", label: "Source degradation", description: "Trigger when the number of unavailable providers ≥ threshold.", direction: "high_is_bad" },
 ];
 
@@ -47,7 +51,7 @@ function getDefaultState(trigger: AlertTriggerType): FormState {
 
   return {
     triggerType: trigger,
-    observationKey: "",
+    observationKey: trigger === "workbench_finding_changed" ? scheduledWorkbenches[0] : "",
     threshold: meta.direction === "low_is_bad" ? 25_000 : 75,
     hysteresis: meta.direction === "low_is_bad" ? 5_000 : 5,
     cooldownMinutes: 60,
@@ -113,6 +117,7 @@ export function AlertRuleForm({ initialRule, onSaved }: { initialRule?: AlertRul
     router.refresh();
   }
 
+  const isFinding = state.triggerType === "workbench_finding_changed";
   const trigger = triggerOptions.find((option) => option.value === state.triggerType) ?? triggerOptions[0];
 
   return (
@@ -138,12 +143,29 @@ export function AlertRuleForm({ initialRule, onSaved }: { initialRule?: AlertRul
           >
             {triggerOptions.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label} ({option.direction === "low_is_bad" ? "lower bound" : "upper bound"})
+                {option.label}{option.value === "workbench_finding_changed" ? "" : option.direction === "low_is_bad" ? " (lower bound)" : " (upper bound)"}
               </option>
             ))}
           </select>
         </label>
 
+        {isFinding ? (
+          <label className="block">
+            <span className="text-sm text-white/64">Workbench finding</span>
+            <select className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm"
+              value={state.observationKey}
+              onChange={(event) => setState((current) => ({ ...current, observationKey: event.target.value }))}>
+              {scheduledWorkbenches.map((workbench) => (
+                <optgroup key={workbench} label={workbenchLabels[workbench]}>
+                  <option value={workbench}>Any finding change</option>
+                  {findingSelectors[workbench].map(({ id, label }) => (
+                    <option key={id} value={`${workbench}/${id}`}>{label} changes</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        ) : (<>
         <label className="block">
           <span className="text-sm text-white/64">Observation key (optional)</span>
           <input
@@ -201,6 +223,8 @@ export function AlertRuleForm({ initialRule, onSaved }: { initialRule?: AlertRul
             className="mt-3 w-full accent-[#d9a441]"
           />
         </label>
+
+        </>)}
 
         <label className="block">
           <span className="text-sm text-white/64">Severity</span>

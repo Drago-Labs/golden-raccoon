@@ -1,6 +1,9 @@
 "use client";
 
 import { StatusBadge } from "@/components/a11y/StatusBadge";
+import { WorkbenchEmpty } from "@/components/research/_kit/WorkbenchState";
+import { useResearchMessages } from "@/i18n/research/client";
+import { newsLineageMessages } from "@/i18n/research/catalogues/news-lineage";
 import type { ArticleRef } from "@/server/research/news-lineage/schema";
 
 /**
@@ -11,27 +14,25 @@ import type { ArticleRef } from "@/server/research/news-lineage/schema";
  * not send a reader to an attacker-supplied address on its own authority.
  */
 export function ArticleEvidence({ articles }: { articles: ArticleRef[] }) {
+  const t = useResearchMessages(newsLineageMessages);
+
   if (articles.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-sm text-subtle">
-        No article evidence to show.
-      </p>
-    );
+    return <WorkbenchEmpty>{t("evidence.empty")}</WorkbenchEmpty>;
   }
 
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
         <caption className="py-2 text-left text-xs text-subtle">
-          Original evidence, retained verbatim. URLs are shown as text rather than links.
+          {t("evidence.caption")}
         </caption>
         <thead>
           <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-subtle">
-            <th scope="col" className="py-2 pr-3">Article</th>
-            <th scope="col" className="py-2 pr-3">Outlet</th>
-            <th scope="col" className="py-2 pr-3">Role</th>
-            <th scope="col" className="py-2 pr-3">Language</th>
-            <th scope="col" className="py-2 pr-3">References</th>
+            <th scope="col" className="py-2 pr-3">{t("evidence.article")}</th>
+            <th scope="col" className="py-2 pr-3">{t("evidence.outlet")}</th>
+            <th scope="col" className="py-2 pr-3">{t("evidence.role")}</th>
+            <th scope="col" className="py-2 pr-3">{t("evidence.language")}</th>
+            <th scope="col" className="py-2 pr-3">{t("evidence.references")}</th>
           </tr>
         </thead>
         <tbody>
@@ -46,30 +47,30 @@ export function ArticleEvidence({ articles }: { articles: ArticleRef[] }) {
               <td className="py-2 pr-3 text-xs">
                 {article.domain}
                 {article.syndicatedFrom ? (
-                  <span className="block text-subtle">attributes to {article.syndicatedFrom}</span>
+                  <span className="block text-subtle">{t("evidence.attributesTo", { source: article.syndicatedFrom })}</span>
                 ) : null}
               </td>
               <td className="py-2 pr-3 text-xs">
                 <StatusBadge tone={article.role === "independent" ? "success" : "neutral"}>
-                  {article.role.replace(/_/g, " ")}
+                  {t(`role.${article.role}`)}
                 </StatusBadge>
                 <span className="mt-1 block text-subtle">{article.roleReason}</span>
               </td>
               <td className="py-2 pr-3 text-xs">
-                {article.language ?? <span className="text-subtle">undeclared</span>}
-                <span className="block text-subtle">{article.tokenCount} tokens</span>
+                {article.language ?? <span className="text-subtle">{t("evidence.undeclared")}</span>}
+                <span className="block text-subtle">{t("evidence.tokens", { count: article.tokenCount })}</span>
               </td>
               <td className="py-2 pr-3 text-xs">
                 {article.originalId ? (
-                  <span className="block break-all font-mono text-[11px]">provider {article.originalId}</span>
+                  <span className="block break-all font-mono text-[11px]">{t("evidence.provider", { id: article.originalId })}</span>
                 ) : null}
                 {article.canonicalUrl ? (
                   <span className="block break-all font-mono text-[11px] text-subtle">{article.canonicalUrl}</span>
                 ) : (
-                  <span className="block text-subtle">No usable web URL</span>
+                  <span className="block text-subtle">{t("evidence.noUrl")}</span>
                 )}
                 {article.correctionOf ? (
-                  <span className="block text-[#f2c86d]">corrects {article.correctionOf}</span>
+                  <span className="block text-[#f2c86d]">{t("evidence.corrects", { id: article.correctionOf })}</span>
                 ) : null}
               </td>
             </tr>

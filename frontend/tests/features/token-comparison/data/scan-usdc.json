@@ -1,0 +1,98 @@
+{
+  "symbol": "USDC",
+  "tokenAddress": "USDC:GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+  "chain": "stellar-testnet",
+  "normalizedInput": {
+    "query": "USDC:GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+    "chain": "stellar-testnet",
+    "symbol": "USDC",
+    "tokenName": "USD Coin",
+    "assetKey": "classic:USDC:GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+    "assetType": "classic",
+    "issuer": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+    "source": "stellar_asset"
+  },
+  "market": {
+    "liquidityUsd": 1200000,
+    "volume24hUsd": 350000,
+    "marketCapUsd": 50000000
+  },
+  "overallRiskScore": 22,
+  "opportunityScore": 78,
+  "verdict": "safe",
+  "summary": "Recorded USDC risk report for the comparison fixtures.",
+  "reasons": [
+    "Issuer account is well known",
+    "Liquidity is deep across pools"
+  ],
+  "suggestedAction": {
+    "type": "hold",
+    "fromToken": "USDC",
+    "toToken": "USDC",
+    "percent": 0
+  },
+  "riskBreakdown": [],
+  "sources": [
+    {
+      "label": "Stellar Horizon",
+      "status": "connected",
+      "detail": "Recorded"
+    },
+    {
+      "label": "StellarExpert",
+      "status": "connected",
+      "detail": "Recorded"
+    },
+    {
+      "label": "News index",
+      "status": "unavailable",
+      "detail": "Recorded"
+    }
+  ],
+  "scannedAt": "2026-12-01T12:00:05.000Z",
+  "riskReport": {
+    "id": "risk_fixture_usdc",
+    "chain": "stellar-testnet",
+    "symbol": "USDC",
+    "tokenName": "USD Coin",
+    "buyRisk": 22,
+    "confidence": 0.82,
+    "verdict": "buy_small",
+    "summary": "Recorded USDC risk report for the comparison fixtures.",
+    "topReasons": [
+      "Issuer account is well known",
+      "Liquidity is deep across pools"
+    ],
+    "input": {
+      "query": "USDC:GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+      "chain": "stellar-testnet",
+      "symbol": "USDC",
+      "tokenName": "USD Coin",
+      "assetKey": "classic:USDC:GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+      "assetType": "classic",
+      "issuer": "GAVH4D4VH6UJHT4XERRWWSGALJPQ7QIPTIKML4P54HVYA2WO6T4HGMMU",
+      "source": "stellar_asset"
+    },
+    "agentCards": [],
+    "sources": [
+      {
+        "label": "Stellar Horizon",
+        "status": "connected",
+        "checkedAt": "2026-12-01T12:00:04.000Z",
+        "reliability": 0.95
+      },
+      {
+        "label": "StellarExpert",
+        "status": "connected",
+        "checkedAt": "2026-12-01T12:00:03.000Z",
+        "reliability": 0.9
+      },
+      {
+        "label": "News index",
+        "status": "unavailable"
+      }
+    ],
+    "missingData": [],
+    "createdAt": "2026-12-01T12:00:05.000Z"
+  }
+}

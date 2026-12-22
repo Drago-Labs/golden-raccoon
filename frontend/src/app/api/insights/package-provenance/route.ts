@@ -6,6 +6,7 @@ import { PACKAGE_PROVENANCE_LIMITS } from "@/server/research/package-provenance/
 import { fetchNpmAttestationBundle, fetchNpmPackage } from "@/server/research/package-provenance/npmRegistry";
 import { inspectPackageProvenance } from "@/server/research/package-provenance/service";
 import { fetchGithubTags } from "@/server/research/package-provenance/tagMatching";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only package provenance inspection.
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "package-provenance", limit: 20, windowMs: 60_000 });
   if (rateLimited) {
     return rateLimited;
@@ -58,3 +59,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "package_provenance_inspection_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("package-provenance", handlePost);

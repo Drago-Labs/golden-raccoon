@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { PEG_LIMITS, PegError } from "@/server/research/peg-observations/schema";
 import { analysePegObservations } from "@/server/research/peg-observations/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Stateless peg analysis.
@@ -13,7 +14,7 @@ import { checkRateLimit } from "@/server/security/rateLimit";
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "peg-observations", limit: 30, windowMs: 60_000 });
 
   if (rateLimited) {
@@ -53,3 +54,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "peg_analysis_failed" }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
+
+export const POST = withWorkbenchMetrics("peg-observations", handlePost);
