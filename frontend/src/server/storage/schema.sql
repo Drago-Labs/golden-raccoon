@@ -350,7 +350,7 @@ create table if not exists recovery_requests (
 );
 create index if not exists recovery_requests_wallet_updated_idx on recovery_requests(wallet_address, updated_at desc);
 create index if not exists recovery_requests_status_idx on recovery_requests(status);
-create unique index if not exists recovery_requests_active_unique on recovery_requests(wallet_address, recovery_type, coalesce(asset, E'\0'), coalesce(consumer, E'\0'))
+create unique index if not exists recovery_requests_active_unique on recovery_requests(wallet_address, recovery_type, (asset is null), coalesce(asset, ''), (consumer is null), coalesce(consumer, ''))
   where status in ('requested', 'prepared');
 
 create table if not exists user_rules (
@@ -748,6 +748,13 @@ create table if not exists watchlist_entries (
   latest_status text check (latest_status in ('completed', 'partial', 'failed', 'stale')),
   created_at timestamptz not null default now()
 );
+
+alter table watchlist_entries add column if not exists research_workbenches jsonb not null default '[]';
+alter table watchlist_entries add column if not exists research_next_at timestamptz;
+alter table watchlist_entries add column if not exists research_history jsonb not null default '[]';
+create index if not exists idx_watchlist_research_due on watchlist_entries (research_next_at)
+  where research_next_at is not null;
+
 
 create unique index if not exists watchlist_entries_wallet_identity_uniq on watchlist_entries(wallet_address, identity_key);
 create index if not exists watchlist_entries_wallet_created_idx on watchlist_entries(wallet_address, created_at desc);

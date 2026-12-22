@@ -1,3 +1,4 @@
+import type { ResearchRun, ScheduledWorkbench } from "./research/scheduled-watchlist/model";
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 
 export type AgentStatus =
@@ -688,6 +689,9 @@ export type WatchlistEntry = {
   latestScore?: number;
   latestStatus?: WatchlistScanRun["status"];
   successfulScanRunIds?: string[];
+  researchWorkbenches?: ScheduledWorkbench[];
+  researchNextAt?: string;
+  researchHistory?: ResearchRun[];
 };
 
 export type WatchlistScanRun = {
