@@ -6,11 +6,13 @@ import { evaluatePubnetReadiness, summarizeReadiness } from "@/server/stellar/pu
 import { getFeatureFlagHealth } from "@/server/env/validation";
 import { OperationsSloPanel } from "@/components/OperationsSloPanel";
 import { getConfiguredProviderHealth } from "@/server/observability/providerHealth";
+import { getProviderHealthRegistry } from "@/server/providers/healthRegistry";
 
 export default async function OperationsPage() {
   const pubnetGate = summarizeReadiness(await evaluatePubnetReadiness());
   const featureFlags = getFeatureFlagHealth();
   const providerHealth = getConfiguredProviderHealth();
+  const sharedProviders = getProviderHealthRegistry().snapshot();
   return (
     <AppShell>
       <section className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
@@ -117,6 +119,26 @@ export default async function OperationsPage() {
           ))}
         </div>
         {providerHealth.circuits.length > 0 && <p className="mt-4 text-xs text-white/45">Tracked circuits: {providerHealth.circuits.length}. Open and half-open providers fail over only inside the requested network.</p>}
+        <div className="mt-6">
+          <h3 className="text-sm font-semibold text-white">Shared provider breakers</h3>
+          <p className="mt-1 text-xs text-white/52">Horizon, Stellar RPC, EVM RPC, DexScreener and GoPlus share one breaker. An open breaker fails later calls immediately.</p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {sharedProviders.map((provider) => (
+              <article key={provider.provider} className="rounded-md bg-black/24 px-4 py-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium text-white">{provider.provider}</span>
+                  <span className="text-white/50">{provider.state}</span>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-white/48">
+                  Failures: {provider.consecutiveFailures}
+                  {provider.lastLatencyMs !== undefined ? ` · last latency ${provider.lastLatencyMs}ms` : ""}
+                  {provider.nextRetryAt ? ` · retry after ${new Date(provider.nextRetryAt).toISOString()}` : ""}
+                  {provider.lastError ? ` · ${provider.lastError}` : ""}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section className="mt-10 rounded-lg border border-white/10 bg-white/6 p-5">

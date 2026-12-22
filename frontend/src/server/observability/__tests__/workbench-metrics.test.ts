@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { metrics } from "@opentelemetry/api";
+import { resetProviderHealthRegistryForTests } from "@/server/providers/healthRegistry";
 import {
   PROVIDER_NAMES,
   WORKBENCH_METRIC_LABELS,
@@ -45,6 +46,7 @@ function record(workbench: string, outcome: WorkbenchOutcome, durationMs: number
 
 beforeEach(() => {
   resetWorkbenchMetricsForTests();
+  resetProviderHealthRegistryForTests();
 });
 
 afterEach(() => {

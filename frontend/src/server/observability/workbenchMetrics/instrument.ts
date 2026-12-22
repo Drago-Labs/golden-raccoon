@@ -21,6 +21,11 @@ import {
 } from "./outcome";
 import { isProviderName, resolveProviderName, type ProviderName } from "./providers";
 import { isWorkbenchId, recordProviderCall, recordWorkbenchRequest, registerWorkbench } from "./store";
+import {
+  getProviderHealthRegistry,
+  isProviderUnavailableError,
+  mapSharedProvider,
+} from "@/server/providers/healthRegistry";
 
 /** OpenTelemetry instrument names. Attributes are limited to the allowlist in `metricAttributes`. */
 export const WORKBENCH_METRIC_NAMES = {
@@ -194,15 +199,41 @@ export function ensureFetchInstrumentation() {
   const proxy = new Proxy(current as FetchLike, {
     apply(target, thisArg, args) {
       const invoke = () => Reflect.apply(target, thisArg, args) as Promise<unknown>;
-      if (!getActiveWorkbench()) return invoke();
-
       let provider: ProviderName = "other";
       try {
         provider = resolveProviderName(args[0]);
       } catch {
         provider = "other";
       }
-      return observeProviderCall(provider, invoke, (response) =>
+      const shared = mapSharedProvider(provider);
+      const guarded = async () => {
+        if (shared) getProviderHealthRegistry().acquire(shared);
+        const startedAt = Date.now();
+        try {
+          const response = await invoke();
+          if (shared && response instanceof Response) {
+            if (response.status >= 500 || response.status === 429) {
+              getProviderHealthRegistry().failure(shared, Date.now() - startedAt, `HTTP ${response.status}`);
+            } else {
+              getProviderHealthRegistry().success(shared, Date.now() - startedAt);
+            }
+          }
+          return response;
+        } catch (error) {
+          if (shared && !isProviderUnavailableError(error)) {
+            getProviderHealthRegistry().failure(
+              shared,
+              Date.now() - startedAt,
+              error instanceof Error ? error.message : "provider call failed",
+            );
+          }
+          throw error;
+        }
+      };
+
+      if (!getActiveWorkbench()) return guarded();
+
+      return observeProviderCall(provider, guarded, (response) =>
         response instanceof Response ? classifyProviderStatus(response.status) : "ok",
       );
     },
@@ -232,6 +263,7 @@ export function withWorkbenchMetrics<Args extends unknown[], Result>(
     const startedAt = now();
     let durationMs: number | undefined;
     let outcome: WorkbenchOutcome = "internal_error";
+    let recorded = false;
     try {
       const result = await runContext().run({ workbench }, () => handler(...args));
       durationMs = now() - startedAt;
@@ -240,9 +272,22 @@ export function withWorkbenchMetrics<Args extends unknown[], Result>(
     } catch (error) {
       durationMs = now() - startedAt;
       outcome = classifyThrownError(error);
+      if (isProviderUnavailableError(error)) {
+        recorded = true;
+        recordRequest(workbench, "provider_error", durationMs);
+        const retryAfter = Math.max(1, Math.ceil(error.retryAfterMs / 1000));
+        return Response.json(
+          {
+            error: "provider_unavailable",
+            provider: error.provider,
+            message: error.message,
+          },
+          { status: 503, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } },
+        ) as Result;
+      }
       throw error;
     } finally {
-      recordRequest(workbench, outcome, durationMs ?? now() - startedAt);
+      if (!recorded && durationMs !== undefined) recordRequest(workbench, outcome, durationMs);
     }
   };
 }
