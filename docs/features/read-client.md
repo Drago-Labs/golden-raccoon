@@ -1,7 +1,7 @@
 # Read client compatibility
 
 Baseline: `d41a5ebeea2e4d671e2e0d4e89e20ddcb8020e86`. Only existing GET handlers
-are supported. The package is private; it is not published to npm.
+are supported. The package is published as `@golden-raccoon/read-client`.
 
 | Method | Handler path after `/api` | Preserved response shape |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ Validation from the package directory:
 npm ci
 npm test
 npm run build
+npm run examples
 ```
 
 The test suite calls every client method with mocked fetch, rejects malformed

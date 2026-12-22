@@ -1,13 +1,22 @@
 # Golden Raccoon read client
 
-Private ESM TypeScript package, usable from Node 22+ and modern browsers. It has
-no runtime dependencies and exposes only GET requests. Install/build separately:
+Typed ESM client for the Golden Raccoon read-only GET APIs. It runs on Node 22+
+and in modern browsers, has no runtime dependencies, and never signs
+transactions.
+
+## Install
+
+```sh
+npm install @golden-raccoon/read-client
+```
+
+From this repository:
 
 ```sh
 cd packages/read-client
 npm ci
 npm test
-npm run build
+npm run examples
 ```
 
 ```ts
@@ -40,4 +49,11 @@ numeric balances: this package preserves those numbers and cannot recover digits
 the server discarded. Exact sequence/activity amount strings remain strings.
 
 See [supported routes and compatibility](../../docs/features/read-client.md).
-The browser and Node examples are type-checked by `npm run build`.
+`npm run examples` builds the package and runs the Node and browser samples
+against a local mock server.
+
+## Release
+
+Tag `read-client-vX.Y.Z` where `X.Y.Z` matches `package.json`. The release
+workflow publishes to npm with provenance. Use the workflow dispatch dry run to
+pack without publishing.

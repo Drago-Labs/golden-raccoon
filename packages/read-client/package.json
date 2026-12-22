@@ -1,13 +1,37 @@
 {
   "name": "@golden-raccoon/read-client",
   "version": "0.1.0",
-  "private": true,
+  "description": "Typed read-only client for Golden Raccoon public GET APIs.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Drago-Labs/golden-raccoon.git",
+    "directory": "packages/read-client"
+  },
+  "homepage": "https://github.com/Drago-Labs/golden-raccoon/tree/main/packages/read-client#readme",
+  "bugs": {
+    "url": "https://github.com/Drago-Labs/golden-raccoon/issues"
+  },
+  "keywords": ["golden-raccoon", "stellar", "read-client"],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "type": "module",
-  "exports": { ".": { "types": "./dist/client.d.ts", "import": "./dist/client.js" } },
-  "files": ["dist"],
+  "main": "./dist/client.js",
+  "types": "./dist/client.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    }
+  },
+  "files": ["dist", "README.md", "CHANGELOG.md", "LICENSE"],
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p examples/tsconfig.json",
-    "test": "npm run build && node --test tests/*.test.mjs"
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "examples": "npm run build && node examples/run.mjs",
+    "prepack": "npm run build"
   },
   "devDependencies": { "typescript": "5.9.3", "esbuild": "0.25.12" },
   "engines": { "node": ">=22" }
