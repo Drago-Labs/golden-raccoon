@@ -3,7 +3,9 @@
  * Callers branch on `code` or `status` instead of parsing message text.
  */
 
-export type SettingsReadState = "complete" | "partial" | "unavailable";
+import { defineResearchError, type ResearchState } from "../_kit";
+
+export type SettingsReadState = ResearchState;
 
 export type NetworkSettingsErrorCode =
   | "invalid_request"
@@ -16,17 +18,8 @@ export type NetworkSettingsErrorCode =
   | "not_config_setting"
   | "decode_failed";
 
-export class NetworkSettingsError extends Error {
-  readonly code: NetworkSettingsErrorCode;
-  readonly details?: unknown;
-
-  constructor(code: NetworkSettingsErrorCode, message: string, details?: unknown) {
-    super(message);
-    this.name = "NetworkSettingsError";
-    this.code = code;
-    this.details = details;
-  }
-}
+export const NetworkSettingsError = defineResearchError<NetworkSettingsErrorCode>("NetworkSettingsError");
+export type NetworkSettingsError = InstanceType<typeof NetworkSettingsError>;
 
 /** UI phases. A network id is present only after one has been selected. */
 export type WorkbenchState =

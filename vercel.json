@@ -2,5 +2,11 @@
   "framework": "nextjs",
   "installCommand": "npm install && npm install --prefix frontend",
   "buildCommand": "npm run deploy:check && npm run build --prefix frontend",
-  "outputDirectory": "frontend/.next"
+  "outputDirectory": "frontend/.next",
+  "crons": [
+    {
+      "path": "/api/cron/watchlist-research",
+      "schedule": "0 3 * * *"
+    }
+  ]
 }

@@ -1,5 +1,6 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
+import { isValidContractId, type ResearchState } from "../_kit";
 import { decodeLedgerKey } from "./ledgerKeyDecoder";
 
 const ledgerKeyXdr = z.string().trim().min(4).max(4_096);
@@ -9,7 +10,7 @@ export const storageRequestSchema = z
     walletAddress: z.string().refine(StrKey.isValidEd25519PublicKey, "Expected Stellar account ID"),
     network: z.enum(["stellar-testnet", "stellar-pubnet"]),
     walletNetwork: z.enum(["stellar-testnet", "stellar-pubnet"]),
-    contractId: z.string().refine(StrKey.isValidContract, "Expected contract ID"),
+    contractId: z.string().refine(isValidContractId, "Expected contract ID"),
     keys: z.array(ledgerKeyXdr).max(40).default([]),
     footprint: z
       .object({
@@ -64,7 +65,7 @@ export type StorageEntryDiagnostic = {
 export type StorageDiagnostics = {
   contractId: string;
   network: "stellar-testnet" | "stellar-pubnet";
-  state: "complete" | "partial" | "unavailable";
+  state: ResearchState;
   observedLedger: number | null;
   source: string | null;
   entries: StorageEntryDiagnostic[];

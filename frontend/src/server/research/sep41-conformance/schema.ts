@@ -1,6 +1,9 @@
 import { z } from "zod";
+import type { ContractFunctionSpec, SpecParam } from "../_kit";
 import type { Sep41ConformanceState } from "./errors";
 import { SEP41_REFERENCE_VERSION } from "./referenceInterface";
+
+export type { ContractFunctionSpec, SpecParam };
 
 export const SEP41_CONFORMANCE_SCHEMA_VERSION = "sep41-conformance/2026-01" as const;
 
@@ -13,16 +16,6 @@ export const sep41ConformanceRequestSchema = z.object({
 
 export type Sep41ConformanceRequest = z.infer<typeof sep41ConformanceRequestSchema>;
 
-export type SpecParam = {
-  name: string;
-  type: string;
-};
-
-export type ContractFunctionSpec = {
-  name: string;
-  inputs: SpecParam[];
-  outputs: SpecParam[];
-};
 
 export type ContractSpec = {
   contractId: string;

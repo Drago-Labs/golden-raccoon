@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isFindingSelector } from "@/server/research/scheduled-watchlist/model";
 import { withCacheHeaders } from "@/server/cache/strategy";
 import { checkRateLimitProfile } from "@/server/security/rateLimit";
 import { resolveWalletSession } from "@/server/security/walletSession";
@@ -20,6 +21,7 @@ const triggerTypeSchema = z.enum([
   "stellar_trustline",
   "stellar_contract_ttl",
   "rpc_degradation",
+  "workbench_finding_changed",
 ]);
 
 const severitySchema = z.enum(["low", "medium", "high", "critical"]);
@@ -68,6 +70,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
+  if (parsed.data.triggerType === "workbench_finding_changed" && !isFindingSelector(parsed.data.observationKey)) {
+    return NextResponse.json({ error: "Select a scheduled workbench or finding" }, { status: 400 });
+  }
+
   const session = resolveWalletSession(request, { suppliedWallet: parsed.data.walletAddress });
   if (session.response) return session.response;
   const wallet = session.wallet!;
@@ -78,15 +84,16 @@ export async function POST(request: NextRequest) {
         (rule) => rule.triggerType === parsed.data.triggerType && rule.observationKey === parsed.data.observationKey,
       )
     : undefined;
+  const finding = parsed.data.triggerType === "workbench_finding_changed";
   const record = upsertAlertRule({
     id: existingForKey?.id ?? `rule_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
     walletAddress: wallet,
     triggerType: parsed.data.triggerType,
     observationKey: parsed.data.observationKey,
-    threshold: parsed.data.threshold,
-    hysteresis: parsed.data.hysteresis,
-    cooldownMinutes: parsed.data.cooldownMinutes,
-    direction: parsed.data.direction ?? "high_is_bad",
+    threshold: finding ? 1 : parsed.data.threshold,
+    hysteresis: finding ? 0 : parsed.data.hysteresis,
+    cooldownMinutes: finding ? 0 : parsed.data.cooldownMinutes,
+    direction: finding ? "high_is_bad" : parsed.data.direction ?? "high_is_bad",
     severity: parsed.data.severity,
     enabled: parsed.data.enabled,
     createdAt: existingForKey?.createdAt ?? new Date().toISOString(),

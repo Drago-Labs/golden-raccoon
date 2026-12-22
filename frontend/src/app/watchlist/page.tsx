@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getScanNetwork } from "@/lib/scanNetworks";
 import { listWatchlistEntries, listWatchlistScanRuns, ensureStorageReady } from "@/server/storage";
-import { WatchlistAddForm, WatchlistRemoveButton, WatchlistRescanButton, WatchlistExportButton, WatchlistImportForm } from "@/components/WatchlistClient";
+import { WatchlistAddForm, WatchlistRemoveButton, WatchlistRescanButton, WatchlistResearch, WatchlistExportButton, WatchlistImportForm } from "@/components/WatchlistClient";
 import type { DiscoveryClassification, RiskLevel, WatchlistEntry, WatchlistScanRun } from "@/server/types";
 
 export const dynamic = "force-dynamic";
@@ -427,6 +427,10 @@ function WatchlistEntryCard({
             ))}
           </ul>
         </details>
+      )}
+
+      {entry.chain.toLowerCase().startsWith("stellar") && entry.symbol && entry.issuer && (
+        <WatchlistResearch entryId={entry.id} />
       )}
 
       {/* Actions */}

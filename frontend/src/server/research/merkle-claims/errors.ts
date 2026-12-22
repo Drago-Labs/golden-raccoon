@@ -4,21 +4,16 @@
  * vocabulary.
  */
 
+import { defineEvmFeatureError, type ResearchState } from "../_kit";
+
 export type MerkleClaimsErrorKind =
   | "invalid_request"
   | "unsupported_network"
   | "provider_unavailable"
   | "rate_limited";
 
-export class MerkleClaimsError extends Error {
-  constructor(
-    message: string,
-    readonly kind: MerkleClaimsErrorKind,
-    readonly retryable: boolean,
-  ) {
-    super(message);
-  }
-}
+export const MerkleClaimsError = defineEvmFeatureError<MerkleClaimsErrorKind>("MerkleClaimsError");
+export type MerkleClaimsError = InstanceType<typeof MerkleClaimsError>;
 
 /**
  * - `complete`: the on-chain root was read, the tree loaded, and the
@@ -27,4 +22,4 @@ export class MerkleClaimsError extends Error {
  *   did not contain the target address.
  * - `unavailable`: the chain provider could not be reached at all.
  */
-export type MerkleClaimsState = "complete" | "partial" | "unavailable";
+export type MerkleClaimsState = ResearchState;

@@ -151,6 +151,21 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
+### Scheduled watchlist research
+
+On the Watchlist page, expand Scheduled research for a classic Stellar asset
+and select holder distribution, issuance ledger, or both. The next scheduled
+run records a baseline. Later results show what changed from the last
+successful check for each workbench.
+
+Set a random `CRON_SECRET` in the deployment environment. The Vercel job
+invokes `GET /api/cron/watchlist-research` at 03:00 UTC. Self-hosted schedulers
+can invoke that route with `Authorization: Bearer <CRON_SECRET>`.
+Enable Postgres for production so schedules, leases and history survive
+restarts. The job processes up to six due assets per invocation in oldest-due
+order. Extra due assets remain eligible for the next invocation. Each asset
+keeps its 14 latest runs.
+
 ### Insights JavaScript budgets
 
 The mobile Playwright CI job checks every workbench against

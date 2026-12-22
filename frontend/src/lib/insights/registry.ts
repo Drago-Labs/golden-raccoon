@@ -636,6 +636,16 @@ export const insightFeatures: readonly InsightFeature[] = [
     href: "/insights/report-comparison",
   },
   {
+    slug: "registry-evidence",
+    title: "Registry evidence verification",
+    description: "Check an evidence bundle against the digest stored with a Risk Registry publication.",
+    chainFamily: "stellar",
+    category: "Risk",
+    dataSources: ["Horizon", "Stellar RPC"],
+    status: "available",
+    href: "/insights/registry-evidence",
+  },
+  {
     slug: "reserve-attestation",
     title: "Reserve attestation evidence workspace",
     description: "Review reserve-attestation reports against an explicit asset-plus-issuer registry.",
@@ -824,6 +834,16 @@ export const insightFeatures: readonly InsightFeature[] = [
     dataSources: ["stellar.toml","Horizon"],
     status: "available",
     href: "/insights/toml-health",
+  },
+  {
+    slug: "token-comparison",
+    title: "Token comparison",
+    description: "Compare two assets side by side, read against one shared data window.",
+    chainFamily: "multi",
+    category: "Risk",
+    dataSources: ["EVM RPC", "Horizon", "DexScreener"],
+    status: "available",
+    href: "/insights/token-comparison",
   },
   {
     slug: "treasury-flows",

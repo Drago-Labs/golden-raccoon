@@ -1,3 +1,4 @@
+import { isValidContractId } from "../_kit";
 import { StrKey } from "@stellar/stellar-sdk";
 import { Sep41ConformanceError } from "./errors";
 import { sep41ConformanceRequestSchema, type Sep41ConformanceRequest } from "./schema";
@@ -23,14 +24,14 @@ export function parseContractInput(body: unknown): ParsedContractInput {
   }
 
   const contractId = parsed.data.contractId.trim();
-  if (!StrKey.isValidContract(contractId)) {
+  if (!isValidContractId(contractId)) {
     throw new Sep41ConformanceError("invalid_contract", "Expected a valid Soroban contract id (C…)");
   }
 
   const balanceId = parsed.data.balanceId?.trim();
   if (balanceId) {
     const okAccount = StrKey.isValidEd25519PublicKey(balanceId);
-    const okContract = StrKey.isValidContract(balanceId);
+    const okContract = isValidContractId(balanceId);
     if (!okAccount && !okContract) {
       throw new Sep41ConformanceError(
         "invalid_request",

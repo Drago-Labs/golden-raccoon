@@ -30,3 +30,40 @@ export {
   type CursorAdvance,
   type PageCursorResolution,
 } from "./pagination";
+
+export { isValidContractId } from "./contractId";
+
+export {
+  nextEventCursor,
+  resolveEventCursor,
+  type EventCursorAdvance,
+  type EventPageCursorResolution,
+} from "./events";
+
+export {
+  normalizeFunctionSpecs,
+  type SpecParam,
+  type ContractFunctionSpec,
+} from "./spec";
+
+export {
+  toHexQuantity,
+  encodeAddressArg,
+  encodeUint256Arg,
+  decodeAddress,
+  decodeUint,
+} from "./evmAbi";
+
+export {
+  EvmRpcError,
+  defineEvmRpcError,
+  createJsonRpcRequester,
+  ethCallOrNull,
+  ethBlockNumber,
+  ethBlockHash,
+  EvmFeatureError,
+  defineEvmFeatureError,
+  type EvmRpcErrorKind,
+  type EvmRpcErrorConstructor,
+  type JsonRpcRequester,
+} from "./evmRpc";

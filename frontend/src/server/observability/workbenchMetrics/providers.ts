@@ -8,6 +8,8 @@ export const PROVIDER_NAMES = [
   "stellar_horizon",
   "stellar_rpc",
   "evm_rpc",
+  "dexscreener",
+  "goplus",
   "block_explorer",
   "github",
   "package_registry",
@@ -33,6 +35,8 @@ const suffix = (...suffixes: string[]) => (host: string) => suffixes.some((value
 
 const HOST_RULES: HostRule[] = [
   { provider: "stellar_horizon", test: (host) => host.startsWith("horizon") || host.includes(".horizon") },
+  { provider: "dexscreener", test: suffix("dexscreener.com") },
+  { provider: "goplus", test: suffix("gopluslabs.io") },
   {
     provider: "stellar_rpc",
     test: (host) => host.includes("soroban") || /^rpc[.-].*stellar\.org$/.test(host),

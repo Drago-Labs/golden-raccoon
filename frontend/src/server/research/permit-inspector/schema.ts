@@ -1,6 +1,7 @@
 import { isAddress } from "viem";
 import { z } from "zod";
 import { getEvmNetwork } from "@/lib/evm/config";
+import type { ResearchState } from "../_kit";
 
 export const permitRequestSchema = z
   .object({
@@ -40,7 +41,7 @@ export type PermitResult = {
   blockNumber: number | null;
   tokenAddress: string;
   ownerAddress: string;
-  state: "complete" | "partial" | "unavailable";
+  state: ResearchState;
   eip2612: Eip2612Evidence | null;
   permit2: Permit2Evidence | null;
   warnings: string[];

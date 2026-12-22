@@ -1,5 +1,9 @@
+import {
+  normalizeFunctionSpecs,
+  type ContractFunctionSpec,
+} from "../_kit";
 import { SEP41_CONFORMANCE_LIMITS } from "./limits";
-import type { ContractFunctionSpec, ContractSpec, SpecParam } from "./schema";
+import type { ContractSpec } from "./schema";
 
 export type SpecReader = {
   readSpec(contractId: string, network: string): Promise<ContractSpec | null>;
@@ -14,59 +18,7 @@ const NETWORKS: Record<string, RpcNetwork> = {
   "stellar-pubnet": { rpcUrl: "https://mainnet.sorobanrpc.com" },
 };
 
-function asParam(value: unknown, fallbackName: string): SpecParam {
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    const name = typeof record.name === "string" ? record.name : fallbackName;
-    const type =
-      typeof record.type === "string"
-        ? record.type
-        : typeof record.type_str === "string"
-          ? record.type_str
-          : "unknown";
-    return { name, type };
-  }
-  return { name: fallbackName, type: String(value ?? "unknown") };
-}
-
-/**
- * Normalizes a recorded or RPC-provided function list into ContractFunctionSpec[].
- */
-export function normalizeFunctionSpecs(raw: unknown): ContractFunctionSpec[] {
-  if (!Array.isArray(raw)) return [];
-  const functions: ContractFunctionSpec[] = [];
-
-  for (const entry of raw) {
-    if (!entry || typeof entry !== "object") continue;
-    const record = entry as Record<string, unknown>;
-    const name =
-      typeof record.name === "string"
-        ? record.name
-        : typeof record.func === "string"
-          ? record.func
-          : null;
-    if (!name) continue;
-
-    const inputsRaw = Array.isArray(record.inputs)
-      ? record.inputs
-      : Array.isArray(record.parameters)
-        ? record.parameters
-        : [];
-    const outputsRaw = Array.isArray(record.outputs)
-      ? record.outputs
-      : Array.isArray(record.results)
-        ? record.results
-        : [];
-
-    functions.push({
-      name,
-      inputs: inputsRaw.map((item, index) => asParam(item, `arg${index}`)),
-      outputs: outputsRaw.map((item, index) => asParam(item, `ret${index}`)),
-    });
-  }
-
-  return functions;
-}
+export { normalizeFunctionSpecs };
 
 async function fetchJson(url: string, body: unknown): Promise<unknown> {
   const controller = new AbortController();

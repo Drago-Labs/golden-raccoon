@@ -4,12 +4,11 @@
  * (functions from the common Soroban TokenInterface; mint/clawback are events only).
  */
 
-export const SEP41_REFERENCE_VERSION = "SEP-41/2024-11" as const;
+import type { SpecParam } from "../_kit";
 
-export type SpecParam = {
-  name: string;
-  type: string;
-};
+export type { SpecParam };
+
+export const SEP41_REFERENCE_VERSION = "SEP-41/2024-11" as const;
 
 export type ReferenceFunction = {
   name: string;

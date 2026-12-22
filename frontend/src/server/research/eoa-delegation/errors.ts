@@ -1,2 +1,10 @@
+import { defineResearchError } from "../_kit";
+
 export type DelegationState = "idle" | "loading" | "ready" | "error";
-export class DelegationInspectionError extends Error { constructor(public code: "provider_unavailable" | "invalid_input", message: string) { super(message); } }
+
+export type DelegationInspectionErrorCode = "provider_unavailable" | "invalid_input";
+
+export const DelegationInspectionError = defineResearchError<DelegationInspectionErrorCode>(
+  "DelegationInspectionError",
+);
+export type DelegationInspectionError = InstanceType<typeof DelegationInspectionError>;

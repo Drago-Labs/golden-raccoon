@@ -1,3 +1,4 @@
+import type { ResearchRun, ScheduledWorkbench } from "@/server/research/scheduled-watchlist/model";
 /**
  * Postgres adapter for the V3 alert engine. Optional: when a connection
  * string (SUPABASE_DB_URL, POSTGRES_URL, or DATABASE_URL) is present and
@@ -542,6 +543,53 @@ class PostgresStorageAdapter {
       this.mirrorFailureCount += 1;
       this.lastError = error instanceof Error ? error.message : String(error);
     }
+  }
+
+  async readOwnedWatchlistResearch(id: string, wallet: string): Promise<WatchlistEntry | undefined> {
+    if (!this.pool) throw new Error("Watchlist storage is unavailable");
+    await this.mirrorQueue;
+    const { rows } = await this.pool.query(
+      "SELECT * FROM watchlist_entries WHERE id = $1 AND lower(wallet_address) = lower($2)",
+      [id, wallet],
+    );
+    return rows[0] ? mapWatchlistEntryRow(rows[0] as Record<string, unknown>) : undefined;
+  }
+
+  async changeWatchlistResearch(id: string, wallet: string, selection: ScheduledWorkbench[], nextAt: string) {
+    if (!this.pool) throw new Error("Watchlist storage is unavailable");
+    await this.mirrorQueue;
+    const { rows } = await this.pool.query(
+      `UPDATE watchlist_entries
+       SET research_workbenches = $3::jsonb, research_next_at = $4
+       WHERE id = $1 AND lower(wallet_address) = lower($2)
+       RETURNING *`,
+      [id, wallet, JSON.stringify(selection), selection.length ? nextAt : null],
+    );
+    return rows[0] ? mapWatchlistEntryRow(rows[0] as Record<string, unknown>) : undefined;
+  }
+
+  async claimWatchlistResearch(now: string, lease: string, limit: number): Promise<WatchlistEntry[]> {
+    if (!this.pool) throw new Error("Watchlist storage is unavailable");
+    const { rows } = await this.pool.query(
+      `WITH due AS (
+         SELECT id FROM watchlist_entries WHERE research_next_at <= $1
+         ORDER BY research_next_at, id LIMIT $3 FOR UPDATE SKIP LOCKED
+       )
+       UPDATE watchlist_entries AS entry SET research_next_at = $2
+       FROM due WHERE entry.id = due.id RETURNING entry.*`,
+      [now, lease, limit],
+    );
+    return rows.map((row) => mapWatchlistEntryRow(row as Record<string, unknown>));
+  }
+
+  async finishWatchlistResearch(id: string, lease: string, nextAt: string, history: ResearchRun[]) {
+    if (!this.pool) throw new Error("Watchlist storage is unavailable");
+    const { rowCount } = await this.pool.query(
+      `UPDATE watchlist_entries SET research_next_at = $3, research_history = $4::jsonb
+       WHERE id = $1 AND research_next_at = $2`,
+      [id, lease, nextAt, JSON.stringify(history)],
+    );
+    return rowCount === 1;
   }
 
   private async doRemoveMirrorWatchlistEntry(id: string): Promise<void> {
@@ -1767,6 +1815,9 @@ function mapWatchlistEntryRow(row: Record<string, unknown>): WatchlistEntry {
     ),
     latestStatus: typeof row.latest_status === "string" ? (row.latest_status as WatchlistScanRun["status"]) : undefined,
     successfulScanRunIds: undefined,
+    researchWorkbenches: Array.isArray(row.research_workbenches) ? row.research_workbenches : [],
+    researchNextAt: row.research_next_at ? toIso(row.research_next_at) : undefined,
+    researchHistory: Array.isArray(row.research_history) ? row.research_history : [],
   };
 }
 

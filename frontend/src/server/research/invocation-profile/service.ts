@@ -1,3 +1,4 @@
+import { clampList } from "../_kit";
 import { attributeCallers } from "./callerAttribution";
 import { computeCallerCohorts } from "./cohorts";
 import { aggregateByCaller, computeCallerConcentration } from "./concentration";
@@ -77,9 +78,9 @@ export async function profileInvocations(
 
   const limited = applyInvocationLimit(result.invocations);
   const attributed = attributeCallers(limited.invocations);
-  const functions = aggregateByFunction(attributed).slice(0, INVOCATION_PROFILE_LIMITS.maxFunctions);
-  const callers = aggregateByCaller(attributed).slice(0, INVOCATION_PROFILE_LIMITS.maxCallers);
-  const daily = buildDailySeries(attributed).slice(0, INVOCATION_PROFILE_LIMITS.maxDailyPoints);
+  const functions = clampList(aggregateByFunction(attributed), INVOCATION_PROFILE_LIMITS.maxFunctions).kept;
+  const callers = clampList(aggregateByCaller(attributed), INVOCATION_PROFILE_LIMITS.maxCallers).kept;
+  const daily = clampList(buildDailySeries(attributed), INVOCATION_PROFILE_LIMITS.maxDailyPoints).kept;
   const concentration = computeCallerConcentration(attributed);
   const cohorts = computeCallerCohorts(attributed, result.priorCallerDays);
   const coverageGaps = [...result.coverageGaps];

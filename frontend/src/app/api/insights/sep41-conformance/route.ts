@@ -47,12 +47,12 @@ async function handlePost(request: NextRequest) {
   } catch (error) {
     if (error instanceof Sep41ConformanceError) {
       const status =
-        error.kind === "invalid_contract" || error.kind === "invalid_request"
+        error.code === "invalid_contract" || error.code === "invalid_request"
           ? 400
-          : error.kind === "response_too_large"
+          : error.code === "response_too_large"
             ? 413
             : 400;
-      return NextResponse.json({ error: error.kind, message: error.message }, { status, headers: noStore });
+      return NextResponse.json({ error: error.code, message: error.message }, { status, headers: noStore });
     }
     return NextResponse.json({ error: "sep41_conformance_failed" }, { status: 500, headers: noStore });
   }

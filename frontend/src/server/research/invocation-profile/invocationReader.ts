@@ -1,3 +1,4 @@
+import { clampList } from "../_kit";
 import { INVOCATION_PROFILE_LIMITS } from "./limits";
 import type { CoverageGap, RawInvocation } from "./schema";
 
@@ -39,11 +40,6 @@ export async function readInvocations(
 
 /** Cap and mark truncation when a provider returns more rows than allowed. */
 export function applyInvocationLimit(invocations: RawInvocation[]): { invocations: RawInvocation[]; truncated: boolean } {
-  if (invocations.length <= INVOCATION_PROFILE_LIMITS.maxInvocations) {
-    return { invocations, truncated: false };
-  }
-  return {
-    invocations: invocations.slice(0, INVOCATION_PROFILE_LIMITS.maxInvocations),
-    truncated: true,
-  };
+  const { kept, omitted } = clampList(invocations, INVOCATION_PROFILE_LIMITS.maxInvocations);
+  return { invocations: kept, truncated: omitted > 0 };
 }

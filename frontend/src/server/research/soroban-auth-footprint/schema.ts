@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ResearchState } from "../_kit";
 
 export const AUTH_LIMITS = {
   maxPayloadChars: 65_536,
@@ -46,7 +47,7 @@ export type AuthNode = {
 export type SorobanAuthResult = {
   walletAddress: string;
   network: "stellar-testnet" | "stellar-pubnet";
-  state: "complete" | "partial" | "unavailable";
+  state: ResearchState;
   generatedAt: string;
   decodingIsNotApproval: true;
   nodes: AuthNode[];

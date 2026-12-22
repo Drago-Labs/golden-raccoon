@@ -89,5 +89,6 @@ export default async function AlertsPage() {
 }
 
 function labelForTrigger(trigger: string): string {
+  if (trigger === "workbench_finding_changed") return "Research finding changed";
   return trigger.replaceAll("_", " ");
 }
