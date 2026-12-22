@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/server/security/rateLimit";
 import { RegistryEvidenceError, lookupRegistryEvidence } from "@/server/research/registry-evidence";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ const MAX_REQUEST_BYTES = 2_048;
  * Read-only lookup of the evidence digest the Risk Registry holds for an asset.
  * The evidence bundle itself is never sent here: it is hashed in the browser.
  */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const rateLimited = checkRateLimit(request, { namespace: "registry-evidence", limit: 30, windowMs: 60_000 });
   if (rateLimited) return rateLimited;
 
@@ -47,3 +48,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "registry_evidence_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("registry-evidence", handlePost);

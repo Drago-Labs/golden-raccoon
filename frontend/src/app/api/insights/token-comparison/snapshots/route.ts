@@ -3,6 +3,7 @@ import { z } from "zod";
 import { TOKEN_COMPARISON_LIMITS } from "@/server/research/token-comparison/limits";
 import { SavedComparisonInputError, createComparisonSnapshot } from "@/server/research/token-comparison/savedComparison";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Saves a comparison as a saved report.
@@ -30,7 +31,7 @@ function tooLarge() {
   return noStore(NextResponse.json({ error: "Comparison input exceeds 256 KiB." }, { status: 413 }));
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   // Shares the creation budget of risk snapshots: one namespace, one limit.
   const rateLimited = checkRateLimit(request, { namespace: "risk-snapshots:create", limit: 10, windowMs: 60_000 });
 
@@ -80,3 +81,5 @@ export async function POST(request: Request) {
     return noStore(NextResponse.json({ error: "Comparison could not be saved." }, { status: 500 }));
   }
 }
+
+export const POST = withWorkbenchMetrics("token-comparison", handlePost);
