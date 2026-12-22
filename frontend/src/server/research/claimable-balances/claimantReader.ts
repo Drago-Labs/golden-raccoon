@@ -1,5 +1,6 @@
 import { getStellarDataApiUrls, getStellarNetwork, type StellarNetworkId } from "@/lib/stellar/config";
 import { redactProviderUrl } from "@/lib/stellar/failover";
+import { resolvePageCursor } from "../_kit";
 
 export type RawClaimable = { id: string; asset: string; amount: string; sponsor?: string; last_modified_ledger: number; paging_token?: string; claimants: { destination: string; predicate: unknown }[] };
 export type ClaimableEvidence = { records: RawClaimable[]; accountBalances: import("./assetEligibility").AccountBalanceEvidence[] | null; ledger: number; closeTime: string; source: string; pagesRead: number; duplicatePage: boolean; truncated: boolean; missingIds: string[] };
@@ -26,7 +27,13 @@ export class HorizonClaimantSource implements ClaimantSource {
           const page = await getJson<{ _embedded: { records: RawClaimable[] } }>(base, `/claimable_balances?claimant=${encodeURIComponent(input.wallet)}&order=asc&limit=${input.pageSize}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
           const pageRecords = page._embedded.records; if (!pageRecords.length) { exhausted = true; break; }
           for (const record of pageRecords) if (!seenIds.has(record.id)) { seenIds.add(record.id); records.push(record); }
-          const next = pageRecords.at(-1)?.paging_token; if (!next || seenCursors.has(next)) { duplicatePage = Boolean(next); exhausted = !next; break; } seenCursors.add(next); cursor = next;
+          const next = resolvePageCursor(pageRecords.at(-1)?.paging_token, seenCursors);
+          if (next.duplicate || next.exhausted || !next.cursor) {
+            duplicatePage = next.duplicate;
+            exhausted = next.exhausted;
+            break;
+          }
+          cursor = next.cursor;
           if (pageRecords.length < input.pageSize) { exhausted = true; break; }
         }
         const missingIds: string[] = [];

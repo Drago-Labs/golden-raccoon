@@ -5,12 +5,13 @@ import { LocaleSelect } from "@/i18n/LocaleSelect";
 import { AppShell } from "@/components/AppShell";
 import { AuditExportButton } from "@/components/AuditExportButton";
 import { DeleteWalletData } from "@/components/DeleteWalletData";
-import { listAgentRunRecords, listApprovalRecords, listRecommendationRecords, listTransactionRecords } from "@/server/storage";
+import { ensureStorageReady, listAgentRunRecords, listApprovalRecords, listRecommendationRecords, listTransactionRecords } from "@/server/storage";
 import { DataTable } from "@/components/layout/DataTable";
 
 export const dynamic = "force-dynamic";
 
 export default async function HistoryPage() {
+  await ensureStorageReady();
   const { locale, timeZone } = await requestLocale();
   const t = messages(locale);
   const format = createFormatters(locale, timeZone);

@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
 import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/research/_kit/WorkbenchState";
@@ -8,8 +10,9 @@ import { exposureMapMessages } from "@/i18n/research/catalogues/exposure-map";
 import { ConcentrationPanel } from "./ConcentrationPanel";
 import { CoveragePanel } from "./CoveragePanel";
 import { DependencyTable } from "./DependencyTable";
-import { ExposureGraph } from "./ExposureGraph";
 import type { ExposureMap as Map_ } from "@/server/research/exposure-map/schema";
+
+const ExposureGraph = dynamic(() => import("./ExposureGraph").then((module) => module.ExposureGraph), { ssr: false });
 
 type FetchState =
   | { status: "idle" }

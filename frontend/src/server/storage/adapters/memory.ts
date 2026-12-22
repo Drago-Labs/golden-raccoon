@@ -80,6 +80,15 @@ function normalizedWallet(walletAddress?: string): string | undefined {
   return walletAddress?.toLowerCase();
 }
 
+function walletsMatch(left: string, right: string): boolean {
+  const a = left.trim();
+  const b = right.trim();
+  if (a.startsWith("0x") || b.startsWith("0x")) {
+    return a.toLowerCase() === b.toLowerCase();
+  }
+  return a === b;
+}
+
 function sortDescCreated<T extends { createdAt: string }>(items: T[]): T[] {
   return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
@@ -116,9 +125,8 @@ export class MemoryStorageAdapter implements IStorageAdapter {
   // ─── Recommendations ─────────────────────────────────────────────
 
   async listRecommendationRecords(walletAddress?: string): Promise<RecommendationRecord[]> {
-    const nw = normalizedWallet(walletAddress);
     return sortDescCreated(
-      getRecommendations().filter((r) => !nw || r.walletAddress.toLowerCase() === nw),
+      getRecommendations().filter((r) => !walletAddress || walletsMatch(r.walletAddress, walletAddress)),
     );
   }
 
@@ -168,9 +176,8 @@ export class MemoryStorageAdapter implements IStorageAdapter {
   // ─── Approvals ───────────────────────────────────────────────────
 
   async listApprovalRecords(walletAddress?: string): Promise<UserApprovalRecord[]> {
-    const nw = normalizedWallet(walletAddress);
     return sortDescCreated(
-      getApprovals().filter((r) => !nw || r.walletAddress.toLowerCase() === nw),
+      getApprovals().filter((r) => !walletAddress || walletsMatch(r.walletAddress, walletAddress)),
     );
   }
 
@@ -182,16 +189,12 @@ export class MemoryStorageAdapter implements IStorageAdapter {
   // ─── User rules ──────────────────────────────────────────────────
 
   async getUserRuleRecord(walletAddress: string): Promise<UserRule | null> {
-    const r = getUserRules().find(
-      (rule) => rule.walletAddress.toLowerCase() === walletAddress.toLowerCase(),
-    );
+    const r = getUserRules().find((rule) => walletsMatch(rule.walletAddress, walletAddress));
     return r ?? null;
   }
 
   async upsertUserRuleRecord(rule: UserRule): Promise<UserRule> {
-    const existingIdx = getUserRules().findIndex(
-      (r) => r.walletAddress.toLowerCase() === rule.walletAddress.toLowerCase(),
-    );
+    const existingIdx = getUserRules().findIndex((r) => walletsMatch(r.walletAddress, rule.walletAddress));
     if (existingIdx >= 0) {
       getUserRules()[existingIdx] = rule;
     } else {

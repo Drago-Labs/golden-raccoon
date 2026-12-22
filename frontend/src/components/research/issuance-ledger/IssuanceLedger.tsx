@@ -1,13 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { IssuanceReport } from "@/server/research/issuance-ledger/schema";
 import { AssetInput } from "./AssetInput";
 import { CoverageNotice } from "./CoverageNotice";
 import { OperationLedger } from "./OperationLedger";
 import { ReconciliationTable } from "./ReconciliationTable";
-import { SupplyChart } from "./SupplyChart";
 import { useWorkbenchState } from "./useWorkbenchState";
+
+const SupplyChart = dynamic(() => import("./SupplyChart").then((module) => module.SupplyChart), { ssr: false });
 
 type Network = "stellar-testnet" | "stellar-pubnet";
 

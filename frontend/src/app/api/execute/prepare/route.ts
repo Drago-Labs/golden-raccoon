@@ -11,7 +11,7 @@ import { getPortfolioSnapshot } from "@/server/portfolio/getPortfolio";
 import { assertApprovalOnly } from "@/server/security/policy";
 import { evaluateCapability, subjectFromRequest } from "@/server/security/authz";
 import { checkRateLimit } from "@/server/security/rateLimit";
-import { getUserRuleRecord } from "@/server/storage";
+import { ensureStorageReady, getUserRuleRecord } from "@/server/storage";
 import { assertPrepareAllowedByRecovery, getIncidentMode } from "@/server/recovery";
 import { prepareTransaction } from "@/server/transactions/lifecycleManager";
 import { getStellarNetwork } from "@/lib/stellar/config";
@@ -272,6 +272,7 @@ function buildIdempotencyKey(input: { walletAddress?: string; network?: string; 
 
 export async function POST(request: Request) {
   return withRouteSpan("execute.prepare", { "http.method": "POST" }, async () => {
+  await ensureStorageReady();
   const rateLimited = checkRateLimit(request, { namespace: "execute:prepare", limit: 20, windowMs: 60_000 });
 
   if (rateLimited) {
