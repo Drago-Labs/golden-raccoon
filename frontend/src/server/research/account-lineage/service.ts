@@ -1,11 +1,6 @@
-export class AccountLineageError extends Error {
-  readonly code: string;
-  constructor(code: string, message: string) {
-    super(message);
-    this.name = "AccountLineageError";
-    this.code = code;
-  }
-}
+import { AccountLineageError } from "./errors";
+
+export { AccountLineageError };
 
 export interface AccountRecord {
   id: string;

@@ -107,12 +107,13 @@ Paid Deep Scan should unlock:
 
 ## Supabase Migration
 
-The canonical V1 schema is `frontend/src/server/storage/schema.sql`.
+Apply schema changes from `db/migrations/` with `node scripts/migrate.mjs`.
+`frontend/src/server/storage/schema.sql` is the adapter expected-schema snapshot used by the drift check.
 
 Local or remote application steps:
 
-1. Open the Supabase project SQL editor or connect with the Supabase CLI.
-2. Run the full contents of `frontend/src/server/storage/schema.sql`.
+1. Set `DATABASE_URL` to the target Postgres database.
+2. From the repository root, run `node scripts/migrate.mjs`.
 3. Confirm these tables exist: `wallets`, `agent_runs`, `agent_results`, `recommendations`, `user_rules`, `approvals`, `transactions`, `x402_payment_receipts`, `token_identities`, `source_snapshots`.
 4. Add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to server-only env.
 5. Run `npm run deploy:check` from the repository root.
@@ -164,3 +165,18 @@ Enable Postgres for production so schedules, leases and history survive
 restarts. The job processes up to six due assets per invocation in oldest-due
 order. Extra due assets remain eligible for the next invocation. Each asset
 keeps its 14 latest runs.
+
+### Insights JavaScript budgets
+
+The mobile Playwright CI job checks every workbench against
+`e2e/fixtures/insights-budgets.json`. Each route counts the distinct Next
+JavaScript resources referenced by its initial HTML, compressed individually
+with Node gzip. Report-only chunks fetched after interaction are outside this
+measurement. The initial limits are the measured production sizes plus 2%,
+rounded up to the next KiB.
+
+Run the budget suite with the production fixture build:
+
+```sh
+CI=true npm run test:e2e -- e2e/specs/insights-budgets.spec.ts --project=chromium-mobile
+```

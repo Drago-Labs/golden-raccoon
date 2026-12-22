@@ -34,10 +34,10 @@ editor, `psql`, or the project migration runner:
 
 ```sh
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
-  -f frontend/src/server/storage/migrations/20260728_chain_aware_identity.sql
+  -f db/migrations/0004_chain_aware_identity.sql
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
-  -f frontend/src/server/storage/migrations/20260728_chain_aware_identity.validate.sql
+  -f db/migrations/0004_chain_aware_identity.validate.sql
 ```
 
 The migration is idempotent. It backfills the existing EVM rows as EVM without
@@ -80,7 +80,7 @@ Stop writes before rollback and retain the pre-migration snapshot. Then run:
 
 ```sh
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
-  -f frontend/src/server/storage/migrations/20260728_chain_aware_identity.rollback.sql
+  -f db/migrations/0004_chain_aware_identity.rollback.sql
 ```
 
 Rollback is fail-safe and idempotent. It aborts if network-scoped transactions,

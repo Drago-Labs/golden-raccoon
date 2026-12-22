@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { WorkbenchEvidenceDownload } from "@/components/WorkbenchEvidenceDownload";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
@@ -7,10 +9,11 @@ import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/r
 import { useResearchMessages } from "@/i18n/research/client";
 import { liquidityDepthMessages } from "@/i18n/research/catalogues/liquidity-depth";
 import { CoverageNotice } from "./CoverageNotice";
-import { DepthChart } from "./DepthChart";
 import { SizeLadder } from "./SizeLadder";
 import { VenueSelector } from "./VenueSelector";
 import type { LiquidityReport } from "@/server/research/liquidity-depth/schema";
+
+const DepthChart = dynamic(() => import("./DepthChart").then((module) => module.DepthChart), { ssr: false });
 
 type FetchState =
   | { status: "idle" }

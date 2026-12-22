@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PoolHistoryReport } from "@/server/research/soroban-pool-history/schema";
 import { CoverageNotice } from "./CoverageNotice";
@@ -7,8 +9,9 @@ import { DriftNotice } from "./DriftNotice";
 import { LargeTradeList } from "./LargeTradeList";
 import { PoolInput } from "./PoolInput";
 import { RangeSelector } from "./RangeSelector";
-import { ReserveChart } from "./ReserveChart";
 import { useWorkbenchState } from "./useWorkbenchState";
+
+const ReserveChart = dynamic(() => import("./ReserveChart").then((module) => module.ReserveChart), { ssr: false });
 
 type Network = "stellar-testnet" | "stellar-pubnet";
 

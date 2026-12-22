@@ -3,7 +3,9 @@
  * Callers branch on `code` or `state` instead of parsing message text.
  */
 
-export type EvaluationState = "complete" | "partial" | "unavailable";
+import { defineResearchError, type ResearchState } from "../_kit";
+
+export type EvaluationState = ResearchState;
 
 export type TxPreconditionsErrorCode =
   | "invalid_request"
@@ -13,14 +15,5 @@ export type TxPreconditionsErrorCode =
   | "response_too_large"
   | "provider_unavailable";
 
-export class TxPreconditionsError extends Error {
-  readonly code: TxPreconditionsErrorCode;
-  readonly details?: unknown;
-
-  constructor(code: TxPreconditionsErrorCode, message: string, details?: unknown) {
-    super(message);
-    this.name = "TxPreconditionsError";
-    this.code = code;
-    this.details = details;
-  }
-}
+export const TxPreconditionsError = defineResearchError<TxPreconditionsErrorCode>("TxPreconditionsError");
+export type TxPreconditionsError = InstanceType<typeof TxPreconditionsError>;

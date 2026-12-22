@@ -1,12 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useState } from "react";
 import { AttributionTable } from "./AttributionTable";
 import { CoverageNotice } from "./CoverageNotice";
 import { PeriodSelector } from "./PeriodSelector";
 import { PortfolioSelector } from "./PortfolioSelector";
 import { useWorkbenchState } from "./useWorkbenchState";
-import { WaterfallChart } from "./WaterfallChart";
+
+const WaterfallChart = dynamic(() => import("./WaterfallChart").then((module) => module.WaterfallChart), { ssr: false });
 
 function localInput(ms: number) {
   return new Date(ms).toISOString().slice(0, 16);

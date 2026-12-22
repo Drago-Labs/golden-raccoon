@@ -1,12 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useState } from "react";
 import { AssetSelector } from "./AssetSelector";
 import { CoverageNotice } from "./CoverageNotice";
 import { EventList } from "./EventList";
-import { FlowChart } from "./FlowChart";
 import { useWorkbenchState } from "./useWorkbenchState";
 import { WindowSelector } from "./WindowSelector";
+
+const FlowChart = dynamic(() => import("./FlowChart").then((module) => module.FlowChart), { ssr: false });
 
 function localInput(ms: number) {
   return new Date(ms).toISOString().slice(0, 16);

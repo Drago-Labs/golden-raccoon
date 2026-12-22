@@ -6,9 +6,15 @@
  * say what is missing instead of inventing a distribution.
  */
 
-export const ANALYSIS_STATES = ["complete", "partial", "empty", "unavailable"] as const;
+import {
+  RESEARCH_STATES_WITH_EMPTY,
+  defineResearchError,
+  type ResearchStateWithEmpty,
+} from "../_kit";
 
-export type AnalysisState = (typeof ANALYSIS_STATES)[number];
+export const ANALYSIS_STATES = RESEARCH_STATES_WITH_EMPTY;
+
+export type AnalysisState = ResearchStateWithEmpty;
 
 export const HOLDER_ERROR_CODES = [
   "invalid_json",
@@ -21,14 +27,5 @@ export const HOLDER_ERROR_CODES = [
 
 export type HolderErrorCode = (typeof HOLDER_ERROR_CODES)[number];
 
-export class HolderDistributionError extends Error {
-  readonly code: HolderErrorCode;
-  readonly details?: unknown;
-
-  constructor(code: HolderErrorCode, message: string, details?: unknown) {
-    super(message);
-    this.name = "HolderDistributionError";
-    this.code = code;
-    this.details = details;
-  }
-}
+export const HolderDistributionError = defineResearchError<HolderErrorCode>("HolderDistributionError");
+export type HolderDistributionError = InstanceType<typeof HolderDistributionError>;

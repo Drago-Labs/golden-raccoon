@@ -14,6 +14,37 @@ env:
   STELLAR_CLI_VERSION: "26.1.0"
 
 jobs:
+  schema-drift:
+    name: Migration schema drift
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: golden_raccoon
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/golden_raccoon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - name: Apply migrations to empty Postgres
+        run: node scripts/migrate.mjs
+      - name: Compare migrated schema with the adapter contract
+        run: node scripts/schema-drift-check.mjs
+
   agent-replay:
     name: Deterministic agent replay
     runs-on: ubuntu-latest
@@ -224,7 +255,7 @@ jobs:
 
       - name: Run mobile insights smoke suite
         if: matrix.project == 'chromium-mobile'
-        run: npm run test:e2e -- e2e/specs/insights-smoke.spec.ts --project=chromium-mobile
+        run: npm run test:e2e -- e2e/specs/insights-smoke.spec.ts e2e/specs/insights-budgets.spec.ts --project=chromium-mobile
         working-directory: frontend
 
       - name: Upload Playwright report on failure

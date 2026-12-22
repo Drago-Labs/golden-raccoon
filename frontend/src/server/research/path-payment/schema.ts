@@ -1,5 +1,6 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
+import type { ResearchState } from "../_kit";
 
 const assetKeySchema = z.string().min(1).max(200);
 
@@ -63,7 +64,7 @@ export type PathPaymentResult = {
   walletAddress: string;
   network: "stellar-testnet" | "stellar-pubnet";
   mode: "strict_send" | "strict_receive";
-  state: "complete" | "partial" | "unavailable";
+  state: ResearchState;
   generatedAt: string;
   observation: { ledger: number | null; closeTime: string | null; source: string | null; quoteAgeSeconds: number | null };
   sourceAssetKey: string;

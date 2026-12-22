@@ -1,14 +1,8 @@
+import { defineResearchError, type ResearchState } from "../_kit";
+
 export type ErrorCode = "invalid_request" | "not_found" | "response_too_large" | "timeout";
 
-export type SponsorshipState = "complete" | "partial" | "unavailable";
+export type SponsorshipState = ResearchState;
 
-export class SponsorshipMapError extends Error {
-  constructor(
-    public readonly code: ErrorCode,
-    message: string,
-    public readonly details?: unknown,
-  ) {
-    super(message);
-    this.name = "SponsorshipMapError";
-  }
-}
+export const SponsorshipMapError = defineResearchError<ErrorCode>("SponsorshipMapError");
+export type SponsorshipMapError = InstanceType<typeof SponsorshipMapError>;

@@ -167,15 +167,15 @@ function runMemoryAdapterChecks() {
 async function runMigrationChecks() {
   const db = new PGlite();
   const migrationUrl = new URL(
-    "../src/server/storage/migrations/20260728_chain_aware_identity.sql",
+    "../../db/migrations/0004_chain_aware_identity.sql",
     import.meta.url,
   );
   const validationUrl = new URL(
-    "../src/server/storage/migrations/20260728_chain_aware_identity.validate.sql",
+    "../../db/migrations/0004_chain_aware_identity.validate.sql",
     import.meta.url,
   );
   const rollbackUrl = new URL(
-    "../src/server/storage/migrations/20260728_chain_aware_identity.rollback.sql",
+    "../../db/migrations/0004_chain_aware_identity.rollback.sql",
     import.meta.url,
   );
   const [migration, validation, rollback] = await Promise.all([

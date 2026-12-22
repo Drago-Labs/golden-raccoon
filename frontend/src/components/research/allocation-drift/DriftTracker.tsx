@@ -1,12 +1,15 @@
 'use client';
+
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { PortfolioSelector } from './PortfolioSelector';
 import { TargetEditor } from './TargetEditor';
 import { DriftTable } from './DriftTable';
-import { DriftHistoryChart } from './DriftHistoryChart';
 import { ThresholdSettings } from './ThresholdSettings';
 import { CoverageNotice } from './CoverageNotice';
 import { useWorkbenchState } from './useWorkbenchState';
+
+const DriftHistoryChart = dynamic(() => import("./DriftHistoryChart").then((module) => module.DriftHistoryChart), { ssr: false });
 
 export function DriftTracker() {
   const work=useWorkbenchState();

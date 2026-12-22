@@ -42,7 +42,9 @@
     "retention:purge:dry": "DRY_RUN=true node scripts/retention-purge.mjs",
     "test:erasure-residue": "npm --prefix frontend run test:erasure-residue",
     "test:privacy": "npm --prefix frontend run test:privacy",
-    "test:e2e": "npm --prefix frontend run test:e2e"
+    "test:e2e": "npm --prefix frontend run test:e2e",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:check-drift": "node scripts/schema-drift-check.mjs"
   },
   "dependencies": {
     "next": "16.3.8",
