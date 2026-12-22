@@ -3,6 +3,7 @@ import { gateFeature } from "@/server/features/evaluator";
 import { TOKEN_COMPARISON_LIMITS } from "@/server/research/token-comparison/limits";
 import { TokenComparisonError, compareTokens, createProductionDeps } from "@/server/research/token-comparison/service";
 import { checkRateLimit } from "@/server/security/rateLimit";
+import { withWorkbenchMetrics } from "@/server/observability/workbenchMetrics";
 
 /**
  * Read-only comparison of two different assets.
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "cache-control": "no-store" } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   // Two risk reports per request: the limit is well below the single-scan one.
   const rateLimited = checkRateLimit(request, { namespace: "token-comparison", limit: 8, windowMs: 60_000 });
 
@@ -79,3 +80,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "token_comparison_failed" }, { status: 500, headers: noStore });
   }
 }
+
+export const POST = withWorkbenchMetrics("token-comparison", handlePost);
