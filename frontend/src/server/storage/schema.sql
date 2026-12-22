@@ -618,21 +618,7 @@ end $$;
 create table if not exists alert_rules (
   id text primary key,
   wallet_address text not null,
-  trigger_type text not null check (trigger_type in (
-    'critical_risk',
-    'liquidity_drop',
-    'holder_concentration_change',
-    'tax_control_change',
-    'phishing_detected',
-    'exploit_news',
-    'portfolio_concentration',
-    'stable_reserve_change',
-    'stellar_issuer_auth',
-    'stellar_clawback',
-    'stellar_trustline',
-    'stellar_contract_ttl',
-    'rpc_degradation'
-  )),
+  trigger_type text not null,
   observation_key text,
   threshold numeric not null,
   hysteresis numeric not null default 0,
@@ -643,6 +629,35 @@ create table if not exists alert_rules (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'alert_rules'::regclass
+      and conname = 'alert_rules_trigger_type_check'
+      and pg_get_constraintdef(oid) like '%workbench_finding_changed%'
+  ) then
+    alter table alert_rules drop constraint if exists alert_rules_trigger_type_check;
+    alter table alert_rules
+      add constraint alert_rules_trigger_type_check check (trigger_type in (
+        'critical_risk',
+        'liquidity_drop',
+        'holder_concentration_change',
+        'tax_control_change',
+        'phishing_detected',
+        'exploit_news',
+        'portfolio_concentration',
+        'stable_reserve_change',
+        'stellar_issuer_auth',
+        'stellar_clawback',
+        'stellar_trustline',
+        'stellar_contract_ttl',
+        'rpc_degradation',
+        'workbench_finding_changed'
+      ));
+  end if;
+end $$;
 
 create table if not exists alert_observations (
   id text primary key,

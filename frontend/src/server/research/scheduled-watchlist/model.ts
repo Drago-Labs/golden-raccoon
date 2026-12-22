@@ -30,3 +30,23 @@ export function compareResearch(
     return before?.value === after?.value && before?.unit === after?.unit ? [] : [{ key, before, after }];
   });
 }
+
+export const findingSelectors: Record<ScheduledWorkbench, ReadonlyArray<{ id: string; label: string }>> = {
+  "stellar-holders": [
+    { id: "holders.issued_supply", label: "Issued supply" },
+    { id: "holders.coverage", label: "Holder coverage" },
+    { id: "holders.holder_accounts", label: "Holder accounts" },
+    { id: "holders.top1_share", label: "Top holder share" },
+    { id: "holders.top10_share", label: "Top 10 holder share" },
+  ],
+  "issuance-ledger": [
+    { id: "issuance.mint_operations", label: "Mint operations" },
+    { id: "issuance.burn_operations", label: "Burn operations" },
+    { id: "issuance.net_issued", label: "Net issued supply" },
+  ],
+};
+
+export function isFindingSelector(value: string | undefined) {
+  return scheduledWorkbenches.some((workbench) => value === workbench ||
+    findingSelectors[workbench].some(({ id }) => value === `${workbench}/${id}`));
+}

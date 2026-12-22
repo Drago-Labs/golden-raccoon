@@ -7,6 +7,7 @@ import {
   compareResearch, RESEARCH_BATCH_LIMIT, RESEARCH_HISTORY_LIMIT, RESEARCH_INTERVAL_MS, RESEARCH_LEASE_MS,
   type ResearchCheck, type ResearchMetric, type ResearchRun,
 } from "./model";
+import { alertOnResearchFindings } from "./alerts";
 import { claimResearch, finishResearch } from "./store";
 
 export function scheduledClassicAsset(entry: Pick<WatchlistEntry, "chain" | "network" | "symbol" | "issuer">) {
@@ -22,7 +23,7 @@ const defaults = {
   pace: () => new Promise<void>((resolve) => setTimeout(resolve, 250)),
 };
 
-export async function runScheduledResearch(clock = new Date(), deps = defaults) {
+export async function runScheduledResearch(clock = new Date(), deps: typeof defaults & { alert?: typeof alertOnResearchFindings } = { ...defaults, alert: alertOnResearchFindings }) {
   const now = clock.toISOString();
   const lease = new Date(clock.getTime() + RESEARCH_LEASE_MS).toISOString();
   // Anchor the next date to the UTC day so daily cron jitter does not skip a run.
@@ -73,6 +74,7 @@ export async function runScheduledResearch(clock = new Date(), deps = defaults) 
     const run: ResearchRun = { scannedAt: now, checks };
     if (await deps.finish(entry.id, lease, next, [run, ...history].slice(0, RESEARCH_HISTORY_LIMIT))) {
       completed += 1;
+      await deps.alert?.(entry, run);
     }
   }
 

@@ -1192,6 +1192,7 @@ export type AlertTriggerType =
   | "stellar_clawback"
   | "stellar_trustline"
   | "stellar_contract_ttl"
+  | "workbench_finding_changed"
   | "rpc_degradation";
 
 export type AlertDeliveryChannel = "in_app" | "email" | "telegram" | "discord";
