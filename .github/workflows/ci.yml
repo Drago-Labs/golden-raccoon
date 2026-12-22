@@ -224,7 +224,7 @@ jobs:
 
       - name: Run mobile insights smoke suite
         if: matrix.project == 'chromium-mobile'
-        run: npm run test:e2e -- e2e/specs/insights-smoke.spec.ts --project=chromium-mobile
+        run: npm run test:e2e -- e2e/specs/insights-smoke.spec.ts e2e/specs/insights-budgets.spec.ts --project=chromium-mobile
         working-directory: frontend
 
       - name: Upload Playwright report on failure

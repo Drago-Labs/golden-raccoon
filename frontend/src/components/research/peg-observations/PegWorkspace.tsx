@@ -1,15 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
 import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from "@/components/research/_kit/WorkbenchState";
 import { useResearchMessages } from "@/i18n/research/client";
 import { pegObservationsMessages } from "@/i18n/research/catalogues/peg-observations";
 import { AssetReferenceForm, type DeclarationDraft } from "./AssetReferenceForm";
-import { DeviationChart } from "./DeviationChart";
 import { EpisodeTable } from "./EpisodeTable";
 import { ObservationCoverage } from "./ObservationCoverage";
 import type { PegReport } from "@/server/research/peg-observations/schema";
+
+const DeviationChart = dynamic(() => import("./DeviationChart").then((module) => module.DeviationChart), { ssr: false });
 
 type FetchState =
   | { status: "idle" }

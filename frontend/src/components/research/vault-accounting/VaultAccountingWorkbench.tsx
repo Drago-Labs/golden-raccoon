@@ -1,11 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { AccountingSummary } from "./AccountingSummary";
 import { CoverageNotice } from "./CoverageNotice";
 import { RoundingTable } from "./RoundingTable";
-import { SharePriceChart } from "./SharePriceChart";
 import { VaultInput } from "./VaultInput";
 import { useWorkbenchState } from "./useWorkbenchState";
+
+const SharePriceChart = dynamic(() => import("./SharePriceChart").then((module) => module.SharePriceChart), { ssr: false });
 
 export function VaultAccountingWorkbench() {
   const state = useWorkbenchState();

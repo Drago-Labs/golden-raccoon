@@ -149,3 +149,18 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+### Insights JavaScript budgets
+
+The mobile Playwright CI job checks every workbench against
+`e2e/fixtures/insights-budgets.json`. Each route counts the distinct Next
+JavaScript resources referenced by its initial HTML, compressed individually
+with Node gzip. Report-only chunks fetched after interaction are outside this
+measurement. The initial limits are the measured production sizes plus 2%,
+rounded up to the next KiB.
+
+Run the budget suite with the production fixture build:
+
+```sh
+CI=true npm run test:e2e -- e2e/specs/insights-budgets.spec.ts --project=chromium-mobile
+```
