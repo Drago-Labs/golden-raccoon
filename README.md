@@ -7,7 +7,18 @@
 
 **Web3 risk intelligence — understand any token before you trade.**
 
-> 🎥 *Screenshot placeholder: add a GIF or image of the AI Risk Report UI here.*
+<p>
+  <img alt="Golden Raccoon home" src="docs/screenshots/home.png" width="720" />
+</p>
+<p>
+  <img alt="AI Risk Report for a Base USDC scan" src="docs/screenshots/scan.png" width="720" />
+</p>
+<p>
+  <img alt="Insights workbench catalogue" src="docs/screenshots/insights.png" width="720" />
+</p>
+<p>
+  <img alt="Portfolio dashboard" src="docs/screenshots/dashboard.png" width="720" />
+</p>
 
 Golden Raccoon is an open-source, approval-only risk-intelligence platform that
 analyses blockchain tokens across **EVM** and **Stellar** networks. Enter a
@@ -28,9 +39,10 @@ setting up a local environment.
 | Real quote providers (Horizon, DexScreener) | ✅ V2 |
 | Stellar trustline + swap parity | ✅ V2 |
 | Risk Registry contract (Soroban) | ✅ V2 |
-| Supabase persistent storage | 🔜 V2 |
-| Semi-auto execution with user rules | 🔜 V2 |
-| Discovery agent + alerts | 🔜 V3 |
+| Postgres / optional Supabase persistent storage | ✅ V2 (memory default when no database URL is set) |
+| User rules and strategy configuration | ✅ V2 |
+| History, watchlist, discovery and alerts | ✅ V2 / V3 |
+| Semi-auto execution | 🔄 V3 (authorization exists; default remains approval-only) |
 
 ---
 
@@ -154,21 +166,23 @@ financial, investment, or legal advice. Always do your own research.
 - No mock data in production mode
 - Multi-EVM chain support
 
-### V2 — In progress 🔄
+### V2 — Complete ✅
 
 - [x] Real quote adapters (Stellar Horizon + EVM DexScreener)
 - [x] Stellar trustline creation and swap parity
 - [x] Soroban Risk Registry contract hardening
-- [ ] Supabase persistent storage adapter
-- [ ] User rules / strategy configuration
-- [ ] History and watchlist pages
+- [x] Persistent storage adapter (Postgres, with optional Supabase; in-memory store remains the default without a database URL)
+- [x] User rules / strategy configuration (`/strategy`)
+- [x] History and watchlist pages (`/history`, `/watchlist`)
 
-### V3 — Planned 📋
+### V3 — In progress 🔄
 
-- Policy vault contract (EVM + Soroban)
-- Semi-auto execution (within user limits)
-- Discovery agent (new pair monitoring)
-- Alert system (risk changes, liquidity events)
+- [ ] Policy vault contract (EVM + Soroban) — not present in this tree
+- [ ] Semi-auto execution (within user limits) — authorization and sandbox exist; production execution stays approval-only and auto-mode flags default to off
+- [x] Discovery agent (new pair monitoring) (`/discovery`)
+- [x] Alert system (risk changes, liquidity events) (`/alerts`)
+
+Workbench catalogue: [docs/features/README.md](docs/features/README.md).
 
 ---
 
