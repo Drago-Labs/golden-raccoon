@@ -50,7 +50,7 @@ describe("scheduled watchlist research", () => {
   });
 
   it("isolates wallets, claims an entry once, and discards a result when its schedule changes", async () => {
-    const { entry } = addWatchlistEntry({
+    const { entry } = await addWatchlistEntry({
       walletAddress: wallet, identityKey: "schedule-test",
       chain: "stellar-testnet", symbol: "USD", issuer, source: "manual_watchlist",
     });
@@ -68,7 +68,7 @@ describe("scheduled watchlist research", () => {
       expect(await finishResearch(entry.id, lease, seed, [{ scannedAt: seed, checks: [] }])).toBe(false);
       expect(await readOwnedResearch(entry.id, wallet)).toMatchObject({ researchWorkbenches: [] });
     } finally {
-      removeWatchlistEntry(entry.id);
+      await removeWatchlistEntry(entry.id);
     }
   });
 });

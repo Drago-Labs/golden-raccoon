@@ -294,31 +294,31 @@ function testDedup() {
   );
 }
 
-function testScopeIsolation() {
+async function testScopeIsolation() {
   const walletA = defaultPrefs();
   walletA.channels.email = { enabled: false, minimumSeverity: "low" };
-  const savedA = upsertNotificationPreferences(walletA);
+  const savedA = await upsertNotificationPreferences(walletA);
 
   const walletB = defaultNotificationPreferences({ walletAddress: "0xroutingfixturewallet000000000000000002", chainFamily: EVM, network: NETWORK });
-  const savedB = upsertNotificationPreferences(walletB);
+  const savedB = await upsertNotificationPreferences(walletB);
 
   assert(savedA.id !== savedB.id, "each scope mints its own preference id.");
 
-  const fetchedB = getNotificationPreferences({
+  const fetchedB = await getNotificationPreferences({
     walletAddress: "0xroutingfixturewallet000000000000000002",
     chainFamily: EVM,
     network: NETWORK,
   });
   assert(fetchedB?.channels.email?.enabled === true, "wallet B must be isolated from wallet A's email opt-out.");
 
-  const listForA = listNotificationPreferences(walletA.walletAddress);
+  const listForA = await listNotificationPreferences(walletA.walletAddress);
   assert(listForA.length === 1, "listing by wallet returns only that wallet's preferences.");
 
   // Same wallet, different chain family → isolated scope.
   const sameWalletStellar = defaultNotificationPreferences({ walletAddress: walletA.walletAddress, chainFamily: "stellar", network: "stellar-testnet" });
-  const savedStellar = upsertNotificationPreferences(sameWalletStellar);
+  const savedStellar = await upsertNotificationPreferences(sameWalletStellar);
   assert(savedStellar.id !== savedA.id, "same wallet on a different chain scope must be isolated.");
-  const fetchedStellar = getNotificationPreferences({ walletAddress: walletA.walletAddress, chainFamily: "stellar", network: "stellar-testnet" });
+  const fetchedStellar = await getNotificationPreferences({ walletAddress: walletA.walletAddress, chainFamily: "stellar", network: "stellar-testnet" });
   assert(fetchedStellar?.chainFamily === "stellar", "stellar-scoped preferences round-trip.");
 }
 

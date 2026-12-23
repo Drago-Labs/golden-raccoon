@@ -28,11 +28,11 @@ function observation(overrides: Partial<TransactionObservation> = {}): Transacti
 async function main() {
 
 const persisted = observation({ evidenceKey: "idempotent-evidence" });
-const firstWrite = createTransactionObservation(persisted);
-const secondWrite = createTransactionObservation(persisted);
+const firstWrite = await createTransactionObservation(persisted);
+const secondWrite = await createTransactionObservation(persisted);
 assert.equal(firstWrite.created, true);
 assert.equal(secondWrite.created, false);
-assert.equal(listTransactionObservations(evmHash).filter((item) => item.evidenceKey === persisted.evidenceKey).length, 1);
+assert.equal((await listTransactionObservations(evmHash)).filter((item) => item.evidenceKey === persisted.evidenceKey).length, 1);
 
 const confirming = reconcileObservation(record(), observation());
 assert.equal(confirming.status, "confirming", "one receipt confirmation must not be final");

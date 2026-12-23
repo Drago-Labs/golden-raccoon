@@ -22,12 +22,12 @@ export async function GET() {
   // Evaluated on every health call so an operator sees the live gate state, not
   // a value cached from before the misconfiguration was introduced.
   const pubnetReadiness = summarizeReadiness(await evaluatePubnetReadiness());
-  const records = listAgentRunRecords();
-  const metrics = getAgentRunMetrics(records);
+  const records = await listAgentRunRecords();
+  const metrics = await getAgentRunMetrics(records);
   const executionMetrics = metrics.execution;
-  const triggeredCount = listAlerts(undefined, "triggered").length;
-  const recoveredCount = listAlerts(undefined, "recovered").length;
-  const acknowledgedCount = listAlerts(undefined, "acknowledged").length;
+  const triggeredCount = (await listAlerts(undefined, "triggered")).length;
+  const recoveredCount = (await listAlerts(undefined, "recovered")).length;
+  const acknowledgedCount = (await listAlerts(undefined, "acknowledged")).length;
   const runbooks = listRunbooks().map(runbookToReadinessCheck);
   const auditSummary = getAuditEventSummary();
   const disableFlags = getExecutionDisableFlags();
@@ -79,7 +79,7 @@ export async function GET() {
     return calculateSlo(def, successes, total, shortSuccesses, shortTotal);
   });
 
-  const timeline = generateIncidentTimeline(listAlerts());
+  const timeline = generateIncidentTimeline(await listAlerts());
 
   return NextResponse.json(
     {
@@ -90,7 +90,7 @@ export async function GET() {
       storage: await getStorageHealth(),
       storageCounts: await getStorageCounts(),
       security: getSecurityHealth(),
-      productionHealth: getProductionHealth(),
+      productionHealth: await getProductionHealth(),
       performance: getPerformanceHealth(),
       metrics,
       executionAudit: auditSummary,

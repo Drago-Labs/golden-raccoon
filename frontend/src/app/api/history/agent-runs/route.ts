@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const record = createAgentRunRecord({
+  const record = await createAgentRunRecord({
     walletAddress: parsed.data.walletAddress,
     mode: parsed.data.mode,
     inputSnapshot: parsed.data.inputSnapshot,

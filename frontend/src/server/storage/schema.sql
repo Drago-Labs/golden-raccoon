@@ -1164,3 +1164,11 @@ begin
   return jsonb_build_object('id', v_run_id);
 end;
 $$;
+
+-- Application-minted text ids (run_*, rec_*, tx_event_*) so persistent reads
+-- can round-trip the same records the in-memory store already creates.
+alter table if exists agent_runs add column if not exists results jsonb not null default '[]'::jsonb;
+alter table if exists agent_runs add column if not exists target_token jsonb;
+
+alter table if exists transaction_lifecycle_events alter column id drop default;
+alter table if exists transaction_lifecycle_events alter column id type text using id::text;

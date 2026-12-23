@@ -9,7 +9,7 @@ function metricValue(metric: ResearchMetric) {
 }
 
 export async function alertOnResearchFindings(entry: WatchlistEntry, run: ResearchRun) {
-  const rules = listEnabledRulesForEvaluation(entry.walletAddress)
+  const rules = (await listEnabledRulesForEvaluation(entry.walletAddress))
     .filter((rule) => rule.triggerType === "workbench_finding_changed");
   if (!rules.length) return;
 
@@ -27,7 +27,7 @@ export async function alertOnResearchFindings(entry: WatchlistEntry, run: Resear
       const findingId = createHash("sha256")
         .update(JSON.stringify([entry.id, run.scannedAt, selector, before.value, before.unit, after.value, after.unit]))
         .digest("hex");
-      const observation = createAlertObservation({
+      const observation = await createAlertObservation({
         walletAddress: entry.walletAddress,
         triggerType: "workbench_finding_changed",
         observationKey: findingId,

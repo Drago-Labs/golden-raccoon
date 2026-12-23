@@ -72,19 +72,23 @@ export {
 import { clearPortfolioCacheForWallet } from "@/server/stellar/portfolio";
 import { invalidatePortfolioForWallet, invalidateWalletCache } from "@/server/cache";
 import { resetDevEnvironment, seedDevEnvironment } from "./bootstrap";
+import {
+  ensurePersistentStorageReady,
+  isPersistentStorageConfigured,
+  persistentStore,
+} from "@/server/storage/postgresStore";
+import { invalidateStorageRequestCache, readThroughRequestCache } from "@/server/storage/requestCache";
 
 export const devReset = resetDevEnvironment;
 export const devSeed = seedDevEnvironment;
 
 /**
- * Hydration gate. When the Postgres adapter has rows on disk, this
- * promise merges them back into the in-memory stores on first import.
- * Audit finding #38: writes were mirrored to SQL but reads never
- * re-hydrated from SQL after a restart, so alert history looked empty.
+ * Connection gate. When a Postgres/Supabase URL is configured, reads and
+ * writes go to that adapter. Memory arrays remain the local/demo store.
  *
  * The gate uses a single bootPromise stored on globalThis: cold starts
- * kick off the hydrate; subsequent re-evaluations (HMR, route reloads)
- * await the same promise so the hydrate runs at most once per process.
+ * kick off the connect; subsequent re-evaluations (HMR, route reloads)
+ * await the same promise so connect runs at most once per process.
  */
   type GoldenRaccoonMemoryGlobal = typeof globalThis & {
   __goldenRaccoonAlertRules?: AlertRule[];
@@ -127,6 +131,17 @@ export function ensureStorageReady(): Promise<{ tried: boolean; hydrated: number
     }
 
     try {
+      const connected = await adapter.connect();
+      if (!connected.ok) {
+        const result = { tried: true, hydrated: 0, skipped: 0, detail: connected.detail };
+        store.__goldenRaccoonLastHydration = { ...result, at: new Date().toISOString() };
+
+        return result;
+      }
+
+      // Persistent reads serve #466 tables from Postgres. Hydration still
+      // restores approvals, user rules and other memory-backed tables that
+      // landed on main, so a cold start can see them.
       const [alertHydrate, txHydrate, watchlistHydrate, decisionHydrate] = await Promise.all([
         adapter.hydrateAlertTables({
           rules: getAlertRulesStore(),
@@ -150,7 +165,7 @@ export function ensureStorageReady(): Promise<{ tried: boolean; hydrated: number
       ]);
       const totalHydrated = alertHydrate.hydrated + txHydrate.hydrated + watchlistHydrate.hydrated + decisionHydrate.hydrated;
       const totalSkipped = alertHydrate.skipped + txHydrate.skipped + watchlistHydrate.skipped + decisionHydrate.skipped;
-      const result = { tried: true, hydrated: totalHydrated, skipped: totalSkipped, detail: "ok" };
+      const result = { tried: true, hydrated: totalHydrated, skipped: totalSkipped, detail: "postgres source of truth" };
       store.__goldenRaccoonLastHydration = { ...result, at: new Date().toISOString() };
 
       return result;
@@ -458,10 +473,10 @@ export function getStorageHealth(): StorageHealth {
 
   if (snapshot.connectionStringPresent) {
     const detail = snapshot.connected
-      ? `Postgres adapter connected (since ${snapshot.connectedAt}). ${snapshot.mirrorSuccessCount} mirror writes succeeded, ${snapshot.mirrorFailureCount} failed.`
+      ? `Postgres adapter connected (since ${snapshot.connectedAt}). Reads and writes use the persistent store. ${snapshot.mirrorSuccessCount} writes succeeded, ${snapshot.mirrorFailureCount} failed.`
       : snapshot.pgInstalled
-        ? `Postgres connection string present but adapter has not connected yet (${snapshot.lastError ?? "no attempt yet"}). The in-memory store stays the source of truth at runtime; mirror writes resume once the connection succeeds.`
-        : `Postgres connection string is configured but the \`pg\` client is not installed in this deployment. Run \`npm install pg\` to enable durable persistence; the runtime currently uses the in-memory store and the schema contract is fixed for adapter parity.`;
+        ? `Postgres connection string present but adapter has not connected yet (${snapshot.lastError ?? "no attempt yet"}). Reads fail closed until the connection succeeds.`
+        : `Postgres connection string is configured but the \`pg\` client is not installed in this deployment. Run \`npm install pg\` to enable durable persistence.`;
 
     return {
       provider: "supabase_postgres",
@@ -479,8 +494,8 @@ export function getStorageHealth(): StorageHealth {
   };
 }
 
-export function getStorageCounts(): StorageCounts {
-  return {
+export async function getStorageCounts(): Promise<StorageCounts> {
+  const memoryCounts: StorageCounts = {
     agentRuns: getAgentRuns().length,
     recommendations: getRecommendations().length,
     transactions: getTransactions().length,
@@ -493,10 +508,30 @@ export function getStorageCounts(): StorageCounts {
     alertDeliveries: getAlertDeliveriesStore().length,
     notificationPreferences: getNotificationPreferencesStore().length,
   };
+
+  if (await persistentReadsEnabled()) {
+    return persistentStore.getStorageCounts(memoryCounts);
+  }
+
+  return memoryCounts;
 }
 
 function normalizeWallet(walletAddress?: string | null): string | undefined {
   return walletAddress?.trim().toLowerCase() || undefined;
+}
+
+async function persistentReadsEnabled() {
+  if (!isPersistentStorageConfigured()) return false;
+  const ready = await ensurePersistentStorageReady();
+  if (!ready.ok) {
+    throw new Error(`Persistent storage is configured but unavailable: ${ready.detail}`);
+  }
+  return true;
+}
+
+async function afterPersistentWrite(walletAddress?: string) {
+  await invalidateStorageRequestCache();
+  if (walletAddress) invalidateWalletCache(walletAddress);
 }
 
 function withNormalizedWallet<T extends { walletAddress: string }>(walletAddress?: string) {
@@ -507,30 +542,35 @@ function withNormalizedWallet<T extends { walletAddress: string }>(walletAddress
 
 // ---------------- Alert Engine Storage ----------------
 
-export function ensureAlertRulesForWallet(walletAddress?: string) {
+export async function ensureAlertRulesForWallet(walletAddress?: string) {
   const normalized = normalizeWallet(walletAddress);
 
   if (!normalized) return [];
 
-  return [...ensureAlertRulesForWalletRaw().filter((rule) => rule.walletAddress === normalized)];
+  return (await listAlertRules(normalized));
 }
 
-function ensureAlertRulesForWalletRaw() {
-  // The store holds every wallet's rules. Filters are applied on read.
-  return getAlertRulesStore();
-}
+export async function listAlertRules(walletAddress?: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`alertRules:${normalizeWallet(walletAddress) ?? "*"}`, () =>
+      persistentStore.listAlertRules(walletAddress),
+    );
+  }
 
-export function listAlertRules(walletAddress?: string) {
   return [...getAlertRulesStore()]
     .filter(withNormalizedWallet(walletAddress))
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
 }
 
-export function getAlertRule(id: string) {
+export async function getAlertRule(id: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`alertRule:${id}`, () => persistentStore.getAlertRule(id));
+  }
+
   return getAlertRulesStore().find((rule) => rule.id === id);
 }
 
-export function upsertAlertRule(input: AlertRule) {
+export async function upsertAlertRule(input: AlertRule) {
   const now = new Date().toISOString();
   const normalized: AlertRule = {
     ...input,
@@ -541,6 +581,12 @@ export function upsertAlertRule(input: AlertRule) {
     createdAt: input.createdAt ?? now,
     walletAddress: input.walletAddress.trim().toLowerCase(),
   };
+
+  if (await persistentReadsEnabled()) {
+    await persistentStore.upsertAlertRule(normalized);
+    await afterPersistentWrite(normalized.walletAddress);
+  }
+
   const existingIndex = getAlertRulesStore().findIndex((rule) => rule.id === normalized.id && rule.walletAddress === normalized.walletAddress);
 
   if (existingIndex >= 0) {
@@ -548,12 +594,25 @@ export function upsertAlertRule(input: AlertRule) {
   } else {
     getAlertRulesStore().unshift(normalized);
   }
-  mirrorAlertRuleWriteDeferred(normalized);
+
+  if (!(await persistentReadsEnabled())) {
+    mirrorAlertRuleWriteDeferred(normalized);
+  }
 
   return normalized;
 }
 
-export function deleteAlertRule(id: string, walletAddress?: string) {
+export async function deleteAlertRule(id: string, walletAddress?: string) {
+  if (await persistentReadsEnabled()) {
+    const deleted = await persistentStore.deleteAlertRule(id, walletAddress);
+    if (deleted) await afterPersistentWrite(walletAddress);
+    const store = getAlertRulesStore();
+    const normalized = normalizeWallet(walletAddress);
+    const targetIndex = store.findIndex((rule) => rule.id === id && (!normalized || rule.walletAddress === normalized));
+    if (targetIndex >= 0) store.splice(targetIndex, 1);
+    return deleted;
+  }
+
   const store = getAlertRulesStore();
   const normalized = normalizeWallet(walletAddress);
   const targetIndex = store.findIndex((rule) => rule.id === id && (!normalized || rule.walletAddress === normalized));
@@ -565,14 +624,20 @@ export function deleteAlertRule(id: string, walletAddress?: string) {
   return true;
 }
 
-export function listAlertObservations(walletAddress?: string, limit = 200) {
+export async function listAlertObservations(walletAddress?: string, limit = 200) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`alertObservations:${normalizeWallet(walletAddress) ?? "*"}:${limit}`, () =>
+      persistentStore.listAlertObservations(walletAddress, limit),
+    );
+  }
+
   return [...getAlertObservationsStore()]
     .filter(withNormalizedWallet(walletAddress))
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())
     .slice(0, limit);
 }
 
-export function createAlertObservation(input: Omit<AlertObservation, "id" | "createdAt">) {
+export async function createAlertObservation(input: Omit<AlertObservation, "id" | "createdAt">) {
   const observation: AlertObservation = {
     id: createRecordId("obs"),
     createdAt: new Date().toISOString(),
@@ -580,13 +645,26 @@ export function createAlertObservation(input: Omit<AlertObservation, "id" | "cre
     walletAddress: input.walletAddress.trim().toLowerCase(),
   };
 
+  if (await persistentReadsEnabled()) {
+    await persistentStore.createAlertObservation(observation);
+    await afterPersistentWrite(observation.walletAddress);
+  } else {
+    mirrorAlertObservationWriteDeferred(observation);
+  }
+
   getAlertObservationsStore().unshift(observation);
-  mirrorAlertObservationWriteDeferred(observation);
 
   return observation;
 }
 
-export function listAlerts(walletAddress?: string, status?: Alert["status"], limit = 200) {
+export async function listAlerts(walletAddress?: string, status?: Alert["status"], limit = 200) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(
+      `alerts:${normalizeWallet(walletAddress) ?? "*"}:${status ?? "*"}:${limit}`,
+      () => persistentStore.listAlerts(walletAddress, status, limit),
+    );
+  }
+
   const normalizedWallet = normalizeWallet(walletAddress);
 
   return [...getAlertsStore()]
@@ -596,7 +674,13 @@ export function listAlerts(walletAddress?: string, status?: Alert["status"], lim
     .slice(0, limit);
 }
 
-export function getAlert(id: string, walletAddress?: string) {
+export async function getAlert(id: string, walletAddress?: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`alert:${id}:${normalizeWallet(walletAddress) ?? "*"}`, () =>
+      persistentStore.getAlert(id, walletAddress),
+    );
+  }
+
   const alert = getAlertsStore().find((record) => record.id === id);
 
   if (!alert) return undefined;
@@ -605,7 +689,7 @@ export function getAlert(id: string, walletAddress?: string) {
   return alert;
 }
 
-export function createAlert(input: Omit<Alert, "id" | "triggeredAt">) {
+export async function createAlert(input: Omit<Alert, "id" | "triggeredAt">) {
   const alert: Alert = {
     id: createAlertId(),
     triggeredAt: new Date().toISOString(),
@@ -613,13 +697,32 @@ export function createAlert(input: Omit<Alert, "id" | "triggeredAt">) {
     walletAddress: input.walletAddress.trim().toLowerCase(),
   };
 
+  if (await persistentReadsEnabled()) {
+    await persistentStore.createAlert(alert);
+    await afterPersistentWrite(alert.walletAddress);
+  } else {
+    mirrorAlertWriteDeferred(alert);
+  }
+
   getAlertsStore().unshift(alert);
-  mirrorAlertWriteDeferred(alert);
 
   return alert;
 }
 
-export function updateAlert(id: string, walletAddress: string, patch: Partial<Alert>) {
+export async function updateAlert(id: string, walletAddress: string, patch: Partial<Alert>) {
+  if (await persistentReadsEnabled()) {
+    const existing = await persistentStore.getAlert(id, walletAddress);
+    if (!existing) return undefined;
+    const updated = { ...existing, ...patch };
+    await persistentStore.createAlert(updated);
+    await afterPersistentWrite(walletAddress);
+    const store = getAlertsStore();
+    const index = store.findIndex((record) => record.id === id);
+    if (index >= 0) store[index] = updated;
+    else store.unshift(updated);
+    return updated;
+  }
+
   const store = getAlertsStore();
   const normalized = normalizeWallet(walletAddress);
   const index = store.findIndex((record) => record.id === id && record.walletAddress === normalized);
@@ -632,14 +735,21 @@ export function updateAlert(id: string, walletAddress: string, patch: Partial<Al
   return store[index];
 }
 
-export function listAlertDeliveries(alertId?: string, walletAddress?: string) {
+export async function listAlertDeliveries(alertId?: string, walletAddress?: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(
+      `alertDeliveries:${alertId ?? "*"}:${normalizeWallet(walletAddress) ?? "*"}`,
+      () => persistentStore.listAlertDeliveries(alertId, walletAddress),
+    );
+  }
+
   return [...getAlertDeliveriesStore()]
     .filter((delivery) => !alertId || delivery.alertId === alertId)
     .filter(withNormalizedWallet(walletAddress))
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
 }
 
-export function createAlertDelivery(input: Omit<AlertDelivery, "id" | "createdAt">) {
+export async function createAlertDelivery(input: Omit<AlertDelivery, "id" | "createdAt">) {
   const delivery: AlertDelivery = {
     id: createRecordId("delivery"),
     createdAt: new Date().toISOString(),
@@ -647,13 +757,33 @@ export function createAlertDelivery(input: Omit<AlertDelivery, "id" | "createdAt
     walletAddress: input.walletAddress.trim().toLowerCase(),
   };
 
+  if (await persistentReadsEnabled()) {
+    await persistentStore.createAlertDelivery(delivery);
+    await afterPersistentWrite(delivery.walletAddress);
+  } else {
+    mirrorAlertDeliveryWriteDeferred(delivery);
+  }
+
   getAlertDeliveriesStore().unshift(delivery);
-  mirrorAlertDeliveryWriteDeferred(delivery);
 
   return delivery;
 }
 
-export function updateAlertDelivery(id: string, walletAddress: string, patch: Partial<AlertDelivery>) {
+export async function updateAlertDelivery(id: string, walletAddress: string, patch: Partial<AlertDelivery>) {
+  if (await persistentReadsEnabled()) {
+    const deliveries = await persistentStore.listAlertDeliveries(undefined, walletAddress);
+    const existing = deliveries.find((record) => record.id === id);
+    if (!existing) return undefined;
+    const updated = { ...existing, ...patch };
+    await persistentStore.createAlertDelivery(updated);
+    await afterPersistentWrite(walletAddress);
+    const store = getAlertDeliveriesStore();
+    const index = store.findIndex((record) => record.id === id);
+    if (index >= 0) store[index] = updated;
+    else store.unshift(updated);
+    return updated;
+  }
+
   const store = getAlertDeliveriesStore();
   const index = store.findIndex((record) => record.id === id && record.walletAddress === walletAddress.toLowerCase());
 
@@ -677,9 +807,16 @@ export type NotificationPreferenceScope = {
  * Returns the stored preferences for a (wallet, chainFamily, network) scope,
  * or `undefined` when none have been persisted yet.
  */
-export function getNotificationPreferences(scope: NotificationPreferenceScope) {
+export async function getNotificationPreferences(scope: NotificationPreferenceScope) {
   const wallet = normalizeWallet(scope.walletAddress)!;
   const network = scope.network ?? "legacy-evm";
+
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(
+      `notificationPreferences:${wallet}:${scope.chainFamily}:${network}`,
+      () => persistentStore.getNotificationPreferences({ ...scope, walletAddress: wallet, network }),
+    );
+  }
 
   return getNotificationPreferencesStore().find(
     (pref) =>
@@ -689,7 +826,13 @@ export function getNotificationPreferences(scope: NotificationPreferenceScope) {
   );
 }
 
-export function listNotificationPreferences(walletAddress?: string) {
+export async function listNotificationPreferences(walletAddress?: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`notificationPreferencesList:${normalizeWallet(walletAddress) ?? "*"}`, () =>
+      persistentStore.listNotificationPreferences(walletAddress),
+    );
+  }
+
   return [...getNotificationPreferencesStore()]
     .filter(withNormalizedWallet(walletAddress))
     .sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime());
@@ -699,10 +842,22 @@ export function listNotificationPreferences(walletAddress?: string) {
  * Upserts a wallet's notification preferences for a chain scope. Creates a
  * stable id on first insert and reflects the write to Postgres.
  */
-export function upsertNotificationPreferences(input: NotificationPreferences) {
+export async function upsertNotificationPreferences(input: NotificationPreferences) {
   const now = new Date().toISOString();
   const wallet = input.walletAddress.trim().toLowerCase();
   const network = input.network || "legacy-evm";
+  const existing = (await persistentReadsEnabled())
+    ? await persistentStore.getNotificationPreferences({
+        walletAddress: wallet,
+        chainFamily: input.chainFamily,
+        network,
+      })
+    : getNotificationPreferencesStore().find(
+        (pref) =>
+          pref.walletAddress === wallet &&
+          pref.chainFamily === input.chainFamily &&
+          pref.network === network,
+      );
   const existingIndex = getNotificationPreferencesStore().findIndex(
     (pref) =>
       pref.walletAddress === wallet &&
@@ -712,23 +867,38 @@ export function upsertNotificationPreferences(input: NotificationPreferences) {
 
   const record: NotificationPreferences = {
     ...input,
-    id: existingIndex >= 0 ? getNotificationPreferencesStore()[existingIndex].id : `nfpref_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+    id: existing?.id ?? (existingIndex >= 0 ? getNotificationPreferencesStore()[existingIndex].id : `nfpref_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`),
     walletAddress: wallet,
     network,
     updatedAt: now,
   };
+
+  if (await persistentReadsEnabled()) {
+    await persistentStore.upsertNotificationPreferences(record);
+    await afterPersistentWrite(wallet);
+  } else {
+    mirrorNotificationPreferencesWriteDeferred(record);
+  }
 
   if (existingIndex >= 0) {
     getNotificationPreferencesStore()[existingIndex] = record;
   } else {
     getNotificationPreferencesStore().unshift(record);
   }
-  mirrorNotificationPreferencesWriteDeferred(record);
 
   return record;
 }
 
-export function deleteNotificationPreferences(id: string) {
+export async function deleteNotificationPreferences(id: string) {
+  if (await persistentReadsEnabled()) {
+    const deleted = await persistentStore.deleteNotificationPreferences(id);
+    if (deleted) await afterPersistentWrite();
+    const store = getNotificationPreferencesStore();
+    const index = store.findIndex((pref) => pref.id === id);
+    if (index >= 0) store.splice(index, 1);
+    return deleted;
+  }
+
   const store = getNotificationPreferencesStore();
   const index = store.findIndex((pref) => pref.id === id);
 
@@ -764,7 +934,13 @@ export function summarizeDeliveries(deliveries: AlertDelivery[]) {
   };
 }
 
-export function listAgentRunRecords(walletAddress?: string) {
+export async function listAgentRunRecords(walletAddress?: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`agentRuns:${walletAddress?.toLowerCase() ?? "*"}`, () =>
+      persistentStore.listAgentRunRecords(walletAddress),
+    );
+  }
+
   const normalizedWallet = walletAddress?.toLowerCase();
 
   return getAgentRuns()
@@ -772,11 +948,15 @@ export function listAgentRunRecords(walletAddress?: string) {
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
 }
 
-export function getAgentRunRecord(id: string) {
+export async function getAgentRunRecord(id: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`agentRun:${id}`, () => persistentStore.getAgentRunRecord(id));
+  }
+
   return getAgentRuns().find((record) => record.id === id);
 }
 
-export function createAgentRunRecord(input: CreateAgentRunInput): AgentRunRecord {
+export async function createAgentRunRecord(input: CreateAgentRunInput): Promise<AgentRunRecord> {
   for (const result of input.results) {
     const parsed = validateAgentResult(result);
 
@@ -826,8 +1006,13 @@ export function createAgentRunRecord(input: CreateAgentRunInput): AgentRunRecord
     createdAt: new Date().toISOString(),
   };
 
+  if (await persistentReadsEnabled()) {
+    await persistentStore.createAgentRunRecord(record);
+    await afterPersistentWrite(record.walletAddress);
+  }
+
   getAgentRuns().unshift(record);
-  createRecommendationRecord({
+  await createRecommendationRecord({
     runId: record.id,
     walletAddress: record.walletAddress,
     action: record.recommendation,
@@ -839,13 +1024,19 @@ export function createAgentRunRecord(input: CreateAgentRunInput): AgentRunRecord
   return record;
 }
 
-export function listRecommendationRecords(walletAddress?: string) {
+export async function listRecommendationRecords(walletAddress?: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`recommendations:${walletAddress ?? "*"}`, () =>
+      persistentStore.listRecommendationRecords(walletAddress),
+    );
+  }
+
   return getRecommendations()
     .filter((record) => !walletAddress || walletsMatch(record.walletAddress, walletAddress))
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
 }
 
-export function createRecommendationRecord(input: Omit<RecommendationRecord, "id" | "createdAt">) {
+export async function createRecommendationRecord(input: Omit<RecommendationRecord, "id" | "createdAt">) {
   const record: RecommendationRecord = {
     id: createRecordId("rec"),
     createdAt: new Date().toISOString(),
@@ -853,13 +1044,24 @@ export function createRecommendationRecord(input: Omit<RecommendationRecord, "id
     walletAddress: canonicalWalletAddress(input.walletAddress),
   };
 
+  if (await persistentReadsEnabled()) {
+    await persistentStore.createRecommendationRecord(record);
+    await afterPersistentWrite(record.walletAddress);
+  }
+
   getRecommendations().unshift(record);
   mirrorRecommendationWrite(record);
 
   return record;
 }
 
-export function listTransactionRecords(walletAddress?: string) {
+export async function listTransactionRecords(walletAddress?: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`transactions:${walletAddress?.toLowerCase() ?? "*"}`, () =>
+      persistentStore.listTransactionRecords(walletAddress),
+    );
+  }
+
   const normalizedWallet = walletAddress?.toLowerCase();
 
   return getTransactions()
@@ -867,11 +1069,11 @@ export function listTransactionRecords(walletAddress?: string) {
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
 }
 
-export function listTransactionRecordsPaginated(
+export async function listTransactionRecordsPaginated(
   walletAddress?: string,
   options: { cursor?: string; limit?: number } = {},
 ) {
-  const all = listTransactionRecords(walletAddress);
+  const all = await listTransactionRecords(walletAddress);
   const limit = Math.min(200, Math.max(1, options.limit ?? 50));
   const offset = options.cursor ? Math.max(0, all.findIndex((record) => record.hash === options.cursor) + 1) : 0;
   const items = all.slice(offset, offset + limit);
@@ -882,7 +1084,7 @@ export function listTransactionRecordsPaginated(
   };
 }
 
-export function getTransactionRecord(hash: string) {
+export async function getTransactionRecord(hash: string) {
   const family: ChainFamily = isTransactionHashForChain(hash, "evm")
     ? "evm"
     : isTransactionHashForChain(hash, "stellar")
@@ -891,21 +1093,33 @@ export function getTransactionRecord(hash: string) {
   return getTransactionRecordForFamily(hash, family);
 }
 
-export function getTransactionRecordForFamily(hash: string, family: ChainFamily) {
+export async function getTransactionRecordForFamily(hash: string, family: ChainFamily) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`transaction:${family}:${hash}`, () =>
+      persistentStore.getTransactionRecordForFamily(hash, family),
+    );
+  }
+
   const normalized = canonicalizeTransactionHash(hash, family);
   return getTransactions().find((record) => canonicalizeTransactionHash(record.hash, record.chainFamily) === normalized);
 }
 
-export function getTransactionRecordByIdempotencyKey(walletAddress: string, idempotencyKey: string) {
+export async function getTransactionRecordByIdempotencyKey(walletAddress: string, idempotencyKey: string) {
   if (!idempotencyKey) return undefined;
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`transactionIdem:${walletAddress}:${idempotencyKey}`, () =>
+      persistentStore.getTransactionRecordByIdempotencyKey(walletAddress, idempotencyKey),
+    );
+  }
+
   const normalizedWallet = walletAddress.trim().toLowerCase();
   return getTransactions().find((record) =>
     record.idempotencyKey === idempotencyKey && (record.walletAddress ?? "").trim().toLowerCase() === normalizedWallet,
   );
 }
 
-export function createTransactionRecord(input: Omit<TransactionRecord, "createdAt" | "lifecycleStatus"> & { createdAt?: string; lifecycleStatus?: TransactionLifecycleStatus }) {
-  const existing = getTransactionRecord(input.hash);
+export async function createTransactionRecord(input: Omit<TransactionRecord, "createdAt" | "lifecycleStatus"> & { createdAt?: string; lifecycleStatus?: TransactionLifecycleStatus }) {
+  const existing = await getTransactionRecord(input.hash);
 
   if (existing) {
     return existing;
@@ -919,14 +1133,42 @@ export function createTransactionRecord(input: Omit<TransactionRecord, "createdA
     createdAt: input.createdAt ?? new Date().toISOString(),
   };
 
+  if (await persistentReadsEnabled()) {
+    await persistentStore.createTransactionRecord(record);
+    await afterPersistentWrite(record.walletAddress);
+  } else {
+    persistTransactionRecord(record);
+  }
+
   getTransactions().unshift(record);
-  persistTransactionRecord(record);
   if (record.walletAddress) invalidatePortfolioForWallet(record.walletAddress);
 
   return record;
 }
 
-export function updateTransactionRecord(hash: string, updates: Partial<Omit<TransactionRecord, "hash" | "createdAt">> & { status?: TransactionLifecycleStatus }) {
+export async function updateTransactionRecord(hash: string, updates: Partial<Omit<TransactionRecord, "hash" | "createdAt">> & { status?: TransactionLifecycleStatus }) {
+  if (await persistentReadsEnabled()) {
+    const previous = await getTransactionRecord(hash);
+    if (!previous) return undefined;
+    const nextStatus: TransactionLifecycleStatus = updates.status ?? updates.lifecycleStatus ?? previous.lifecycleStatus;
+    const merged: TransactionRecord = {
+      ...previous,
+      ...updates,
+      hash: previous.hash,
+      createdAt: previous.createdAt,
+      lifecycleStatus: nextStatus,
+      status: nextStatus,
+    };
+    await persistentStore.createTransactionRecord(merged);
+    await afterPersistentWrite(merged.walletAddress);
+    const list = getTransactions();
+    const existingIndex = list.findIndex((record) => record.hash.toLowerCase() === hash.toLowerCase());
+    if (existingIndex >= 0) list[existingIndex] = merged;
+    else list.unshift(merged);
+    if (merged.walletAddress) invalidatePortfolioForWallet(merged.walletAddress);
+    return merged;
+  }
+
   const list = getTransactions();
   const existingIndex = list.findIndex((record) => record.hash.toLowerCase() === hash.toLowerCase());
 
@@ -952,24 +1194,37 @@ export function updateTransactionRecord(hash: string, updates: Partial<Omit<Tran
   return merged;
 }
 
-export function listTransactionLifecycleEvents(hash: string) {
+export async function listTransactionLifecycleEvents(hash: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`txEvents:${hash.trim().toLowerCase()}`, () =>
+      persistentStore.listTransactionLifecycleEvents(hash),
+    );
+  }
+
   const normalized = hash.trim().toLowerCase();
   return getTransactionEvents()
     .filter((event) => event.hash.toLowerCase() === normalized)
     .sort((left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime());
 }
 
-export function listTransactionObservations(hash: string) {
+export async function listTransactionObservations(hash: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`txObservations:${hash.trim().toLowerCase()}`, () =>
+      persistentStore.listTransactionObservations(hash),
+    );
+  }
+
   const normalized = hash.trim().toLowerCase();
   return getTransactionObservations()
     .filter((observation) => observation.hash.toLowerCase() === normalized)
     .sort((left, right) => new Date(right.observedAt).getTime() - new Date(left.observedAt).getTime());
 }
 
-export function createTransactionObservation(
+export async function createTransactionObservation(
   input: Omit<TransactionObservation, "id" | "observedAt"> & { observedAt?: string },
 ) {
-  const existing = getTransactionObservations().find(
+  const existingList = await listTransactionObservations(input.hash);
+  const existing = existingList.find(
     (observation) => observation.hash.toLowerCase() === input.hash.toLowerCase() && observation.evidenceKey === input.evidenceKey,
   );
   if (existing) return { observation: existing, created: false };
@@ -978,19 +1233,31 @@ export function createTransactionObservation(
     id: createRecordId("tx_observation"),
     observedAt: input.observedAt ?? new Date().toISOString(),
   };
+
+  if (await persistentReadsEnabled()) {
+    await persistentStore.createTransactionObservation(observation);
+    await afterPersistentWrite();
+  }
+
   getTransactionObservations().unshift(observation);
   return { observation, created: true };
 }
 
-export function createTransactionLifecycleEvent(input: Omit<TransactionLifecycleEvent, "id" | "occurredAt"> & { occurredAt?: string }) {
+export async function createTransactionLifecycleEvent(input: Omit<TransactionLifecycleEvent, "id" | "occurredAt"> & { occurredAt?: string }) {
   const event: TransactionLifecycleEvent = {
     id: createRecordId("tx_event"),
     occurredAt: input.occurredAt ?? new Date().toISOString(),
     ...input,
   };
 
+  if (await persistentReadsEnabled()) {
+    await persistentStore.createTransactionLifecycleEvent(event);
+    await afterPersistentWrite();
+  } else {
+    persistTransactionEvent(event);
+  }
+
   getTransactionEvents().unshift(event);
-  persistTransactionEvent(event);
 
   return event;
 }
@@ -1000,7 +1267,7 @@ export function canonicalizeTransactionHash(hash: string, family: ChainFamily = 
   return family === "stellar" ? trimmed.toUpperCase() : trimmed.toLowerCase();
 }
 
-export function appendLifecycleEventByName(hash: string, event: TransactionLifecycleEventName, detail?: Record<string, unknown>, provider?: { label: string; url?: string }) {
+export async function appendLifecycleEventByName(hash: string, event: TransactionLifecycleEventName, detail?: Record<string, unknown>, provider?: { label: string; url?: string }) {
   return createTransactionLifecycleEvent({
     hash,
     event,
@@ -1045,15 +1312,15 @@ export function createApprovalRecord(
  * decisions, approvals, and transactions for a single wallet — the raw inputs
  * the privacy bundle redacts and hashes. Never returns another wallet's data.
  */
-export function getAuditSourceRecords(walletAddress: string): {
+export async function getAuditSourceRecords(walletAddress: string): Promise<{
   decisions: RecommendationRecord[];
   approvals: UserApprovalRecord[];
   transactions: TransactionRecord[];
-} {
+}> {
   return {
-    decisions: listRecommendationRecords(walletAddress),
+    decisions: await listRecommendationRecords(walletAddress),
     approvals: listApprovalRecords(walletAddress),
-    transactions: listTransactionRecords(walletAddress),
+    transactions: await listTransactionRecords(walletAddress),
   };
 }
 
@@ -1161,7 +1428,13 @@ type CreateWatchlistInput = WatchlistEntryInput & {
   identityKey: string;
 };
 
-export function listWatchlistEntries(walletAddress?: string) {
+export async function listWatchlistEntries(walletAddress?: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`watchlist:${walletAddress?.toLowerCase() ?? "*"}`, () =>
+      persistentStore.listWatchlistEntries(walletAddress),
+    );
+  }
+
   const normalizedWallet = walletAddress?.toLowerCase();
 
   return getWatchlistEntries()
@@ -1169,7 +1442,11 @@ export function listWatchlistEntries(walletAddress?: string) {
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
 }
 
-export function getWatchlistEntry(id: string) {
+export async function getWatchlistEntry(id: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`watchlistEntry:${id}`, () => persistentStore.getWatchlistEntry(id));
+  }
+
   return getWatchlistEntries().find((entry) => entry.id === id);
 }
 
@@ -1178,9 +1455,9 @@ export type AddWatchlistEntryResult = {
   alreadyExisted: boolean;
 };
 
-export function addWatchlistEntry(input: CreateWatchlistInput): AddWatchlistEntryResult {
+export async function addWatchlistEntry(input: CreateWatchlistInput): Promise<AddWatchlistEntryResult> {
   const normalizedWallet = input.walletAddress.trim();
-  const existing = getWatchlistEntries().find(
+  const existing = (await listWatchlistEntries(normalizedWallet)).find(
     (entry) =>
       entry.walletAddress.toLowerCase() === normalizedWallet.toLowerCase() &&
       entry.identityKey === input.identityKey,
@@ -1208,14 +1485,30 @@ export function addWatchlistEntry(input: CreateWatchlistInput): AddWatchlistEntr
     createdAt: new Date().toISOString(),
   };
 
+  if (await persistentReadsEnabled()) {
+    await persistentStore.addWatchlistEntry(entry);
+    await afterPersistentWrite(entry.walletAddress);
+  } else {
+    mirrorWatchlistEntryWrite(entry);
+  }
+
   getWatchlistEntries().unshift(entry);
-  mirrorWatchlistEntryWrite(entry);
   invalidateWalletCache(entry.walletAddress);
 
   return { entry, alreadyExisted: false };
 }
 
-export function removeWatchlistEntry(id: string) {
+export async function removeWatchlistEntry(id: string) {
+  if (await persistentReadsEnabled()) {
+    const existing = await persistentStore.getWatchlistEntry(id);
+    const removed = await persistentStore.removeWatchlistEntry(id);
+    if (removed) await afterPersistentWrite(existing?.walletAddress);
+    memoryStore.__goldenRaccoonWatchlistEntries = getWatchlistEntries().filter((entry) => entry.id !== id);
+    memoryStore.__goldenRaccoonWatchlistScanRuns = getWatchlistScanRuns().filter((run) => run.entryId !== id);
+    memoryStore.__goldenRaccoonDiscoveryAlerts = getDiscoveryAlerts().filter((alert) => alert.entryId !== id);
+    return removed;
+  }
+
   const store = getWatchlistEntries();
   const remaining = store.filter((entry) => entry.id !== id);
   const removed = store.length - remaining.length;
@@ -1252,10 +1545,8 @@ type AddWatchlistScanRunInput = {
   status?: WatchlistScanRun["status"];
 };
 
-export function addWatchlistScanRun(input: AddWatchlistScanRunInput): WatchlistScanRun {
-  const previous = getWatchlistScanRuns()
-    .filter((run) => run.entryId === input.entryId)
-    .sort((left, right) => new Date(right.scannedAt).getTime() - new Date(left.scannedAt).getTime())[0];
+export async function addWatchlistScanRun(input: AddWatchlistScanRunInput): Promise<WatchlistScanRun> {
+  const previous = (await listWatchlistScanRuns(input.entryId))[0];
 
   const run: WatchlistScanRun = {
     id: createRecordId("wscan"),
@@ -1275,9 +1566,15 @@ export function addWatchlistScanRun(input: AddWatchlistScanRunInput): WatchlistS
     scannedAt: new Date().toISOString(),
   };
 
+  if (await persistentReadsEnabled()) {
+    await persistentStore.addWatchlistScanRun(run);
+    await afterPersistentWrite(run.walletAddress);
+  } else {
+    mirrorWatchlistScanRunWrite(run);
+  }
+
   getWatchlistScanRuns().unshift(run);
-  mirrorWatchlistScanRunWrite(run);
-  updateWatchlistEntryLatestScan(input.entryId, {
+  await updateWatchlistEntryLatestScan(input.entryId, {
     scanRunId: run.id,
     classification: run.classification,
     score: run.score,
@@ -1288,7 +1585,7 @@ export function addWatchlistScanRun(input: AddWatchlistScanRunInput): WatchlistS
   return run;
 }
 
-export function updateWatchlistEntryLatestScan(
+export async function updateWatchlistEntryLatestScan(
   id: string,
   update: {
     scanRunId: string;
@@ -1298,7 +1595,9 @@ export function updateWatchlistEntryLatestScan(
     status: WatchlistScanRun["status"];
   },
 ) {
-  const entry = getWatchlistEntries().find((candidate) => candidate.id === id);
+  const entry = (await persistentReadsEnabled())
+    ? await persistentStore.getWatchlistEntry(id)
+    : getWatchlistEntries().find((candidate) => candidate.id === id);
 
   if (!entry) {
     return undefined;
@@ -1329,18 +1628,37 @@ export function updateWatchlistEntryLatestScan(
   const mirrorScore = update.status === "failed" ? (entry.latestScore ?? update.score) : update.score;
   const mirrorStatus = update.status === "failed" ? "stale" : update.status;
 
-  mirrorWatchlistEntryLatestScanUpdate(id, {
-    classification: mirrorClassification,
-    score: mirrorScore,
-    scannedAt: update.scannedAt,
-    status: mirrorStatus,
-    scanRunId: update.scanRunId,
-  });
+  if (await persistentReadsEnabled()) {
+    await persistentStore.updateWatchlistEntryLatestScan(id, {
+      classification: mirrorClassification,
+      score: mirrorScore,
+      scannedAt: update.scannedAt,
+      status: mirrorStatus,
+      scanRunId: update.scanRunId,
+    });
+    await afterPersistentWrite(entry.walletAddress);
+    const memoryEntry = getWatchlistEntries().find((candidate) => candidate.id === id);
+    if (memoryEntry) Object.assign(memoryEntry, entry);
+  } else {
+    mirrorWatchlistEntryLatestScanUpdate(id, {
+      classification: mirrorClassification,
+      score: mirrorScore,
+      scannedAt: update.scannedAt,
+      status: mirrorStatus,
+      scanRunId: update.scanRunId,
+    });
+  }
 
   return entry;
 }
 
-export function listWatchlistScanRuns(entryId?: string) {
+export async function listWatchlistScanRuns(entryId?: string) {
+  if (await persistentReadsEnabled()) {
+    return readThroughRequestCache(`watchlistScanRuns:${entryId ?? "*"}`, () =>
+      persistentStore.listWatchlistScanRuns(entryId),
+    );
+  }
+
   return getWatchlistScanRuns()
     .filter((run) => !entryId || run.entryId === entryId)
     .sort((left, right) => new Date(right.scannedAt).getTime() - new Date(left.scannedAt).getTime());
@@ -1423,18 +1741,18 @@ export async function exportWalletData(walletAddress: string, network?: string, 
   const targetNetwork = network?.trim();
 
   const memoryData = {
-    agentRuns: getAgentRuns().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
-    recommendations: getRecommendations().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
+    agentRuns: (await listAgentRunRecords()).filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
+    recommendations: (await listRecommendationRecords()).filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
     approvals: getApprovals().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet, r.network, targetNetwork)),
-    transactions: getTransactions().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet, r.network, targetNetwork)),
+    transactions: (await listTransactionRecords()).filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet, r.network, targetNetwork)),
     x402PaymentReceipts: getX402PaymentReceipts().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet, r.network, targetNetwork)),
     userRules: getUserRules().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
-    alertRules: getAlertRulesStore().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
-    alertObservations: getAlertObservationsStore().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
-    alerts: getAlertsStore().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
-    alertDeliveries: getAlertDeliveriesStore().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
-    watchlistEntries: getWatchlistEntries().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
-    watchlistScanRuns: getWatchlistScanRuns().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
+    alertRules: (await listAlertRules()).filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
+    alertObservations: (await listAlertObservations()).filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
+    alerts: (await listAlerts()).filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
+    alertDeliveries: (await listAlertDeliveries()).filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
+    watchlistEntries: (await listWatchlistEntries()).filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
+    watchlistScanRuns: (await listWatchlistScanRuns()).filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
     discoveryAlerts: getDiscoveryAlerts().filter((r) => matchesWalletAddress(r.walletAddress, canonicalWallet)),
   };
 
@@ -1609,7 +1927,16 @@ export async function deleteWalletData(
     pgResult,
   };
 }
-export function removeTransactionRecordByHash(hash: string): boolean {
+export async function removeTransactionRecordByHash(hash: string): Promise<boolean> {
+  if (await persistentReadsEnabled()) {
+    const removed = await persistentStore.removeTransactionRecordByHash(hash);
+    if (removed) await afterPersistentWrite();
+    const records = getTransactions();
+    const index = records.findIndex((r) => r.hash.toLowerCase() === hash.toLowerCase());
+    if (index >= 0) records.splice(index, 1);
+    return removed;
+  }
+
   const records = getTransactions();
   const index = records.findIndex((r) => r.hash.toLowerCase() === hash.toLowerCase());
   if (index < 0) return false;
@@ -1618,11 +1945,11 @@ export function removeTransactionRecordByHash(hash: string): boolean {
 }
 
 
-export function addWatchlistEntriesBulk(inputs: CreateWatchlistInput[]): { appliedCount: number } {
+export async function addWatchlistEntriesBulk(inputs: CreateWatchlistInput[]): Promise<{ appliedCount: number }> {
   if (inputs.length === 0) return { appliedCount: 0 };
   
   const entries: WatchlistEntry[] = [];
-  const existingStore = getWatchlistEntries();
+  const existingStore = await listWatchlistEntries();
   const added: WatchlistEntry[] = [];
 
   for (const input of inputs) {
@@ -1658,9 +1985,16 @@ export function addWatchlistEntriesBulk(inputs: CreateWatchlistInput[]): { appli
   }
 
   if (added.length > 0) {
-    existingStore.unshift(...added);
-  mirrorWatchlistEntryWriteBulk(added);
-  for (const entry of added) invalidateWalletCache(entry.walletAddress);
+    if (await persistentReadsEnabled()) {
+      for (const entry of added) {
+        await persistentStore.addWatchlistEntry(entry);
+      }
+      await afterPersistentWrite();
+    } else {
+      mirrorWatchlistEntryWriteBulk(added);
+    }
+    getWatchlistEntries().unshift(...added);
+    for (const entry of added) invalidateWalletCache(entry.walletAddress);
   }
 
   return { appliedCount: added.length };

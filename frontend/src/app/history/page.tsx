@@ -16,10 +16,10 @@ export default async function HistoryPage() {
   const t = messages(locale);
   const format = createFormatters(locale, timeZone);
   const [agentRuns, recommendations, approvals, transactions] = await Promise.all([
-    listAgentRunRecords(),
-    listRecommendationRecords(),
+    await listAgentRunRecords(),
+    await listRecommendationRecords(),
     listApprovalRecords(),
-    listTransactionRecords(),
+    await listTransactionRecords(),
   ]);
 
   return (

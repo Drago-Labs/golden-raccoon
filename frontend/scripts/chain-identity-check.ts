@@ -95,8 +95,8 @@ function runDomainChecks() {
   );
 }
 
-function runMemoryAdapterChecks() {
-  const base = createTransactionRecord({
+async function runMemoryAdapterChecks() {
+  const base = await createTransactionRecord({
     chainFamily: "evm",
     network: "base",
     hash: evmHash.toUpperCase().replace("0X", "0x"),
@@ -106,7 +106,7 @@ function runMemoryAdapterChecks() {
     status: "confirmed",
     walletAddress: evmWallet.toUpperCase(),
   });
-  const ethereum = createTransactionRecord({
+  const ethereum = await createTransactionRecord({
     chainFamily: "evm",
     network: "ethereum",
     hash: evmHash,
@@ -116,7 +116,7 @@ function runMemoryAdapterChecks() {
     status: "confirmed",
     walletAddress: evmWallet,
   });
-  const stellar = createTransactionRecord({
+  const stellar = await createTransactionRecord({
     chainFamily: "stellar",
     network: "stellar-pubnet",
     hash: stellarHash,
@@ -132,10 +132,10 @@ function runMemoryAdapterChecks() {
   assert.equal(ethereum.network, "ethereum");
   assert.equal(stellar.hash, stellarHash);
   assert.equal(stellar.walletAddress, stellarWallet);
-  assert.equal(getStorageCounts().transactions, 3);
-  assert.equal(getTransactionRecord(evmHash, { chainFamily: "evm", network: "base" }), base);
+  assert.equal((await getStorageCounts()).transactions, 3);
+  assert.equal(await getTransactionRecord(evmHash, { chainFamily: "evm", network: "base" }), base);
   assert.equal(
-    getTransactionRecord(evmHash, { chainFamily: "evm", network: "ethereum" }),
+    await getTransactionRecord(evmHash, { chainFamily: "evm", network: "ethereum" }),
     ethereum,
   );
 
@@ -283,7 +283,7 @@ async function runMigrationChecks() {
 
 async function main() {
   runDomainChecks();
-  runMemoryAdapterChecks();
+  await runMemoryAdapterChecks();
   await runMigrationChecks();
   console.log("Chain-aware identity and migration checks passed.");
 }

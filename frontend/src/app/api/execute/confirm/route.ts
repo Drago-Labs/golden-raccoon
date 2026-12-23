@@ -230,7 +230,7 @@ export async function POST(request: Request) {
     allowed: parsed.data.policyAllowed ?? true,
     violations: parsed.data.policyViolations ?? [],
   };
-  const existing = getTransactionRecord(parsed.data.txHash);
+  const existing = await getTransactionRecord(parsed.data.txHash);
   if (existing) {
     if (parsed.data.walletAddress.toLowerCase() !== (existing.walletAddress ?? "").toLowerCase()) {
       return NextResponse.json({
@@ -245,7 +245,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "duplicate_tx_hash", detail: "This transaction hash is already confirmed." }, { status: 409 });
     }
   } else {
-    createTransactionRecord({
+    await createTransactionRecord({
       hash: parsed.data.txHash,
       type: "approval",
       decisionAction: parsed.data.action,

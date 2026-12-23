@@ -41,7 +41,7 @@ const ruleSchema = z.object({
   enabled: z.boolean().default(true),
 });
 
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
   const rateLimited = checkRateLimitProfile(request, "alertRead");
   if (rateLimited) return rateLimited;
 
@@ -52,10 +52,10 @@ export function GET(request: NextRequest) {
   if (session.response) return session.response;
   const wallet = session.wallet!;
 
-  ensureDefaultRulesForWallet(wallet);
+  await ensureDefaultRulesForWallet(wallet);
 
   return withCacheHeaders(
-    NextResponse.json(listAlertRules(wallet)),
+    NextResponse.json(await listAlertRules(wallet)),
     "alertRules",
   );
 }
@@ -78,14 +78,14 @@ export async function POST(request: NextRequest) {
   if (session.response) return session.response;
   const wallet = session.wallet!;
 
-  ensureDefaultRulesForWallet(wallet);
+  await ensureDefaultRulesForWallet(wallet);
   const existingForKey = parsed.data.observationKey
-    ? listAlertRules(wallet).find(
+    ? (await listAlertRules(wallet)).find(
         (rule) => rule.triggerType === parsed.data.triggerType && rule.observationKey === parsed.data.observationKey,
       )
     : undefined;
   const finding = parsed.data.triggerType === "workbench_finding_changed";
-  const record = upsertAlertRule({
+  const record = await upsertAlertRule({
     id: existingForKey?.id ?? `rule_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
     walletAddress: wallet,
     triggerType: parsed.data.triggerType,
@@ -119,7 +119,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "id query parameter is required" }, { status: 400 });
   }
 
-  const rule = getAlertRule(id);
+  const rule = await getAlertRule(id);
   if (!rule) {
     return NextResponse.json({ error: "rule not found" }, { status: 404 });
   }
@@ -128,7 +128,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   return withCacheHeaders(
-    NextResponse.json({ deleted: deleteAlertRule(id, wallet) }),
+    NextResponse.json({ deleted: await deleteAlertRule(id, wallet) }),
     "alertRules",
   );
 }

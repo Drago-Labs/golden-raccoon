@@ -15,7 +15,7 @@ const querySchema = z.object({
   limit: z.coerce.number().min(1).max(500).optional(),
 });
 
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
   const rateLimited = checkRateLimitProfile(request, "alertRead");
   if (rateLimited) return rateLimited;
 
@@ -34,11 +34,13 @@ export function GET(request: NextRequest) {
   if (session.response) return session.response;
   const wallet = session.wallet!;
 
-  const alerts = listAlerts(wallet, parsed.data.status, parsed.data.limit);
-  const enriched = alerts.map((alert) => {
-    const deliveries = listAlertDeliveries(alert.id, wallet);
-    const observations = listAlertObservations(wallet).filter((entry) => entry.observationKey === alert.observationKey);
-    const matchingRules = listAlertRules(wallet).filter((rule) => rule.id === alert.ruleId);
+  const alerts = await listAlerts(wallet, parsed.data.status, parsed.data.limit);
+  const observationsForWallet = await listAlertObservations(wallet);
+  const rulesForWallet = await listAlertRules(wallet);
+  const enriched = await Promise.all(alerts.map(async (alert) => {
+    const deliveries = await listAlertDeliveries(alert.id, wallet);
+    const observations = observationsForWallet.filter((entry) => entry.observationKey === alert.observationKey);
+    const matchingRules = rulesForWallet.filter((rule) => rule.id === alert.ruleId);
 
     return {
       ...alert,
@@ -47,7 +49,7 @@ export function GET(request: NextRequest) {
       observableHistoryCount: observations.length,
       matchingRule: matchingRules[0] ?? null,
     };
-  });
+  }));
 
   return withCacheHeaders(
     NextResponse.json({

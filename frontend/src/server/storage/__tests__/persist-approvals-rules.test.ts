@@ -41,8 +41,8 @@ function resetStorageProcess() {
   resetPostgresStorageAdapterForTests();
 }
 
-function seedWalletRecords(walletAddress: string, txHash: string, network: string) {
-  const recommendation = createRecommendationRecord({
+async function seedWalletRecords(walletAddress: string, txHash: string, network: string) {
+  const recommendation = await createRecommendationRecord({
     walletAddress,
     action: "hold",
     decisionScore: 42,
@@ -79,11 +79,11 @@ describe("persist approvals, rules and recommendations: memory", () => {
     resetStorageProcess();
   });
 
-  it("creates, updates and lists records per EVM wallet without leaking other wallets", () => {
-    const first = seedWalletRecords(EVM_WALLET, EVM_HASH, "base");
-    seedWalletRecords(EVM_OTHER, `0x${"cd".repeat(32)}`, "base");
+  it("creates, updates and lists records per EVM wallet without leaking other wallets", async () => {
+    const first = await seedWalletRecords(EVM_WALLET, EVM_HASH, "base");
+    await seedWalletRecords(EVM_OTHER, `0x${"cd".repeat(32)}`, "base");
 
-    expect(listRecommendationRecords(EVM_WALLET.toLowerCase()).map((row) => row.id)).toEqual([first.recommendation.id]);
+    expect((await listRecommendationRecords(EVM_WALLET.toLowerCase())).map((row) => row.id)).toEqual([first.recommendation.id]);
     expect(listApprovalRecords(EVM_WALLET).map((row) => row.id)).toEqual([first.approval.id]);
     expect(getUserRuleRecord(EVM_WALLET).maxRiskScore).toBe(55);
 
@@ -96,15 +96,15 @@ describe("persist approvals, rules and recommendations: memory", () => {
     expect(getUserRuleRecord(EVM_OTHER).maxRiskScore).toBe(55);
   });
 
-  it("keeps Stellar identifiers case-sensitive and isolated from EVM wallets", () => {
-    const stellar = seedWalletRecords(STELLAR_WALLET, STELLAR_HASH, "stellar-pubnet");
-    seedWalletRecords(EVM_WALLET, EVM_HASH, "base");
+  it("keeps Stellar identifiers case-sensitive and isolated from EVM wallets", async () => {
+    const stellar = await seedWalletRecords(STELLAR_WALLET, STELLAR_HASH, "stellar-pubnet");
+    await seedWalletRecords(EVM_WALLET, EVM_HASH, "base");
 
-    expect(listRecommendationRecords(STELLAR_WALLET)[0]?.walletAddress).toBe(STELLAR_WALLET);
+    expect((await listRecommendationRecords(STELLAR_WALLET))[0]?.walletAddress).toBe(STELLAR_WALLET);
     expect(listApprovalRecords(STELLAR_WALLET)[0]?.txHash).toBe(STELLAR_HASH);
     expect(getUserRuleRecord(STELLAR_WALLET).walletAddress).toBe(STELLAR_WALLET);
 
-    expect(listRecommendationRecords(STELLAR_OTHER)).toEqual([]);
+    expect(await listRecommendationRecords(STELLAR_OTHER)).toEqual([]);
     expect(listApprovalRecords(STELLAR_OTHER)).toEqual([]);
     expect(listApprovalRecords(STELLAR_WALLET.toLowerCase())).toEqual([]);
     expect(getUserRuleRecord(STELLAR_WALLET).maxRiskScore).toBe(55);
@@ -132,15 +132,15 @@ describe.skipIf(!postgresAvailable)("persist approvals, rules and recommendation
 
   it("hydrates empty tables without inventing rows", async () => {
     await ensureStorageReady();
-    expect(listRecommendationRecords()).toEqual([]);
+    expect(await listRecommendationRecords()).toEqual([]);
     expect(listApprovalRecords()).toEqual([]);
     expect(getUserRuleRecord(EVM_WALLET).maxRiskScore).toBe(80);
   });
 
   it("survives a process restart for EVM and Stellar wallets", async () => {
     await ensureStorageReady();
-    const evm = seedWalletRecords(EVM_WALLET, EVM_HASH, "base");
-    const stellar = seedWalletRecords(STELLAR_WALLET, STELLAR_HASH, "stellar-pubnet");
+    const evm = await seedWalletRecords(EVM_WALLET, EVM_HASH, "base");
+    const stellar = await seedWalletRecords(STELLAR_WALLET, STELLAR_HASH, "stellar-pubnet");
     upsertUserRuleRecord({
       ...getUserRuleRecord(EVM_WALLET),
       maxRiskScore: 21,
@@ -152,11 +152,11 @@ describe.skipIf(!postgresAvailable)("persist approvals, rules and recommendation
     process.env.DATABASE_URL = POSTGRES_URL;
     await ensureStorageReady();
 
-    expect(listRecommendationRecords(EVM_WALLET).some((row) => row.id === evm.recommendation.id)).toBe(true);
+    expect((await listRecommendationRecords(EVM_WALLET)).some((row) => row.id === evm.recommendation.id)).toBe(true);
     expect(listApprovalRecords(EVM_WALLET).some((row) => row.id === evm.approval.id)).toBe(true);
     expect(getUserRuleRecord(EVM_WALLET).maxRiskScore).toBe(21);
 
-    expect(listRecommendationRecords(STELLAR_WALLET)[0]?.id).toBe(stellar.recommendation.id);
+    expect((await listRecommendationRecords(STELLAR_WALLET))[0]?.id).toBe(stellar.recommendation.id);
     expect(listApprovalRecords(STELLAR_WALLET)[0]?.walletAddress).toBe(STELLAR_WALLET);
     expect(getUserRuleRecord(STELLAR_WALLET).walletAddress).toBe(STELLAR_WALLET);
     expect(listApprovalRecords(STELLAR_OTHER)).toEqual([]);
