@@ -58,9 +58,9 @@ export async function PATCH(
   const status = parsed.data.status;
 
   // If the transaction hash isn't recorded yet, create a transaction record
-  if (parsed.data.txHash && !getTransactionRecord(parsed.data.txHash)) {
+  if (parsed.data.txHash && !(await getTransactionRecord(parsed.data.txHash))) {
     const isStellar = status === "submitted" || status === "confirmed" || status === "failed";
-    createTransactionRecord({
+    await createTransactionRecord({
       hash: parsed.data.txHash,
       type: existingApproval.action === "create_trustline" ? "trustline_create" : "approval",
       decisionAction: existingApproval.action as AgentRecommendedAction | undefined,
@@ -82,9 +82,9 @@ export async function PATCH(
   }
 
   // Update the existing transaction record if hash matches
-  const existingTx = parsed.data.txHash ? getTransactionRecord(parsed.data.txHash) : undefined;
+  const existingTx = parsed.data.txHash ? await getTransactionRecord(parsed.data.txHash) : undefined;
   if (existingTx) {
-    createTransactionRecord({
+    await createTransactionRecord({
       ...existingTx,
       status: status === "confirmed" ? "confirmed"
         : status === "failed" ? "failed"

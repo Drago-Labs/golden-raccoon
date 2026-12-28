@@ -28,7 +28,7 @@ describe("research finding alerts", () => {
       [1, walletAddress, "issuance-ledger"],
       [2, otherWallet, "stellar-holders"],
     ] as const) {
-      upsertAlertRule({
+      await upsertAlertRule({
         id: `research-${walletAddress}-${index}`, walletAddress: account, observationKey: key,
         triggerType: "workbench_finding_changed", threshold: 1, cooldownMinutes: 0, hysteresis: 0,
         direction: "high_is_bad", severity: "medium", enabled: true, createdAt: timestamp, updatedAt: timestamp,
@@ -46,19 +46,19 @@ describe("research finding alerts", () => {
     });
 
     await alertOnResearchFindings(entry, event(timestamp, 10, 10));
-    expect(listAlerts(walletAddress)).toHaveLength(0);
+    expect(await listAlerts(walletAddress)).toHaveLength(0);
     const first = event(timestamp, 10, 11);
     await alertOnResearchFindings(entry, first);
     const count = vi.mocked(deliveries.deliverAlertToChannel).mock.calls.length;
     expect(count).toBeGreaterThan(0);
     await alertOnResearchFindings(entry, first);
     expect(vi.mocked(deliveries.deliverAlertToChannel)).toHaveBeenCalledTimes(count);
-    expect(listAlerts(walletAddress)).toHaveLength(1);
-    expect(listAlerts(walletAddress)[0].message).toContain("10 → 11");
+    expect(await listAlerts(walletAddress)).toHaveLength(1);
+    expect((await listAlerts(walletAddress))[0].message).toContain("10 → 11");
 
     await alertOnResearchFindings(entry, event("2026-12-23T03:00:00.000Z", 11, 12));
-    expect(listAlerts(walletAddress)).toHaveLength(2);
-    expect(listAlerts(otherWallet)).toHaveLength(0);
+    expect(await listAlerts(walletAddress)).toHaveLength(2);
+    expect(await listAlerts(otherWallet)).toHaveLength(0);
   });
 
   it("validates workbench and metric selectors", () => {

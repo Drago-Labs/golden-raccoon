@@ -11,7 +11,7 @@ export async function GET() {
     env: getEnvHealth(),
     agentReadiness: getAgentReadiness(),
     storage: getStorageHealth(),
-    storageCounts: getStorageCounts(),
+    storageCounts: await getStorageCounts(),
     security: getSecurityHealth(),
     cache: apiCacheStrategy,
     mockFallbacksEnabled: false,

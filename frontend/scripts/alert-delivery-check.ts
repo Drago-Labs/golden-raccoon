@@ -58,8 +58,8 @@ function samplePayload(): AlertDelivery["sanitizedPayload"] {
   };
 }
 
-function makeAlert(): Alert {
-  const rule = upsertAlertRule({
+async function makeAlert(): Promise<Alert> {
+  const rule = await upsertAlertRule({
     id: `rule_delivery_${Math.random().toString(36).slice(2, 8)}`,
     walletAddress: WALLET,
     triggerType: "critical_risk",
@@ -73,7 +73,7 @@ function makeAlert(): Alert {
     updatedAt: new Date().toISOString(),
   });
 
-  return createAlert({
+  return await createAlert({
     walletAddress: WALLET,
     ruleId: rule.id,
     triggerType: "critical_risk",
@@ -151,7 +151,7 @@ async function testEmailHmacAndSuccess() {
         return jsonResponse(200, { ok: true, id: "email_msg_1" });
       });
 
-      const alert = makeAlert();
+      const alert = await makeAlert();
       const result = await deliverAlertToChannel("email", samplePayload(), alert, {
         idempotencyKey: "idem_email_ok",
         withRetry: false,
@@ -183,7 +183,7 @@ async function testTelegramValidation() {
     },
     async () => {
       installScriptedTransport(async () => jsonResponse(200, { ok: true, result: { message_id: 42 } }));
-      const alert = makeAlert();
+      const alert = await makeAlert();
       const ok = await deliverAlertToChannel("telegram", samplePayload(), alert, {
         idempotencyKey: "idem_tg_ok",
         withRetry: false,
@@ -208,7 +208,7 @@ async function testDiscordValidation() {
     },
     async () => {
       installScriptedTransport(async () => ({ status: 204, headers: {}, bodyText: "" }));
-      const alert = makeAlert();
+      const alert = await makeAlert();
       const ok = await deliverAlertToChannel("discord", samplePayload(), alert, {
         idempotencyKey: "idem_discord_ok",
         withRetry: false,
@@ -232,7 +232,7 @@ async function testRetryableAndTerminalFailures() {
       ALERT_DELIVERY_BACKOFF_MS: "0",
     },
     async () => {
-      const alert = makeAlert();
+      const alert = await makeAlert();
       let calls = 0;
 
       installScriptedTransport(async () => {
@@ -281,7 +281,7 @@ async function testTimeoutAndCancellation() {
       ALERT_DELIVERY_BACKOFF_MS: "0",
     },
     async () => {
-      const alert = makeAlert();
+      const alert = await makeAlert();
 
       installScriptedTransport(async () => {
         throw new HttpTransportError("timeout", "Delivery request timed out.", {
@@ -321,8 +321,8 @@ async function testDuplicateIdempotency() {
         return jsonResponse(200, { id: "discord_1" });
       });
 
-      const alert = makeAlert();
-      const observation = createAlertObservation({
+      const alert = await makeAlert();
+      const observation = await createAlertObservation({
         walletAddress: WALLET,
         triggerType: "critical_risk",
         observationKey: "onchain:fixture",
@@ -347,7 +347,7 @@ async function testDuplicateIdempotency() {
       assert(calls === 1, "Duplicate idempotency key must not call the provider twice.");
 
       const key = buildDeliveryIdempotencyKey(alert.id, "discord", "trigger");
-      assert(findDeliveryByIdempotencyKey(alert.id, WALLET, key)?.id === discordFirst?.id, "Idempotency lookup must find the row.");
+      assert((await findDeliveryByIdempotencyKey(alert.id, WALLET, key))?.id === discordFirst?.id, "Idempotency lookup must find the row.");
     },
   );
 }
@@ -359,9 +359,9 @@ async function testRetryPathAndRedaction() {
       ALERT_DELIVERY_BACKOFF_MS: "0",
     },
     async () => {
-      const alert = makeAlert();
+      const alert = await makeAlert();
       const payload = samplePayload();
-      const created = createAlertDelivery({
+      const created = await createAlertDelivery({
         alertId: alert.id,
         walletAddress: WALLET,
         channel: "discord",
@@ -386,7 +386,7 @@ async function testRetryPathAndRedaction() {
         assert(retried.delivery.providerMessageId === "discord_retry", "Retry must persist provider message id.");
       }
 
-      const terminal = createAlertDelivery({
+      const terminal = await createAlertDelivery({
         alertId: alert.id,
         walletAddress: WALLET,
         channel: "discord",
@@ -411,7 +411,7 @@ async function testForceFailAndInApp() {
       ALERT_EMAIL_WEBHOOK_SECRET: "fixture-secret",
     },
     async () => {
-      const alert = makeAlert();
+      const alert = await makeAlert();
       const forced = await deliverAlertToChannel("email", samplePayload(), alert);
       assert(forced.status === "failed" && forced.errorDetail?.includes("ALERT_FORCE_FAIL_CHANNELS"), "Force-fail hook must remain intact.");
 
@@ -432,7 +432,7 @@ async function testSkippedWithoutConfig() {
       ALERT_FORCE_FAIL_CHANNELS: undefined,
     },
     async () => {
-      const alert = makeAlert();
+      const alert = await makeAlert();
       const email = await deliverAlertToChannel("email", samplePayload(), alert, { withRetry: false });
       const telegram = await deliverAlertToChannel("telegram", samplePayload(), alert, { withRetry: false });
       const discord = await deliverAlertToChannel("discord", samplePayload(), alert, { withRetry: false });
@@ -444,14 +444,14 @@ async function testSkippedWithoutConfig() {
 }
 
 async function testPersistAndSanitizePayload() {
-  const alert = makeAlert();
+  const alert = await makeAlert();
   const sanitized = buildSanitizedAlertPayload(alert, alert.evidenceAfter, { walletAddressHint: WALLET });
   assert(!JSON.stringify(sanitized).includes(WALLET.toLowerCase()), "Sanitized payload must not include full wallet.");
   const result = await deliverAlertToChannel("in_app", sanitized, alert);
-  const row = persistDeliveryResult(alert, "in_app", sanitized, result, "idem_persist_in_app");
+  const row = await persistDeliveryResult(alert, "in_app", sanitized, result, "idem_persist_in_app");
   assert(row.status === "delivered", "Persisted in_app row must be delivered.");
-  assert(listAlertDeliveries(alert.id, WALLET).some((entry) => entry.id === row.id), "Persisted row must be listable.");
-  updateAlertDelivery(row.id, WALLET, { attemptCount: row.attemptCount });
+  assert((await listAlertDeliveries(alert.id, WALLET)).some((entry) => entry.id === row.id), "Persisted row must be listable.");
+  await updateAlertDelivery(row.id, WALLET, { attemptCount: row.attemptCount });
 }
 
 async function main() {

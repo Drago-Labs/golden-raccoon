@@ -61,7 +61,7 @@ export async function GET(request: Request) {
   );
   if (!authz.allowed) return NextResponse.json({ error: "auth_error", reason: authz.reason }, { status: 403 });
 
-  return NextResponse.json({ entries: listWatchlist(session.wallet!) });
+  return NextResponse.json({ entries: await listWatchlist(session.wallet!) });
 }
 
 export async function POST(request: Request) {
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
     const session = resolveWalletSession(request, { suppliedWallet: parsedRemove.data.walletAddress });
     if (session.response) return session.response;
 
-    const entries = listWatchlist(session.wallet!);
+    const entries = await listWatchlist(session.wallet!);
     const owned = entries.find((entry) => entry.id === parsedRemove.data.entryId);
 
     if (!owned) {

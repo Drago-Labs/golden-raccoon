@@ -50,9 +50,9 @@ function assertRejectionResult(
   assert(typeof result.blockedReason === "string" && result.blockedReason.length > 0, `${scenario}: must include a blockedReason`);
 }
 
-function makeEVMTransactionRecord(hash: string, overrides: Partial<TransactionRecord> = {}): TransactionRecord {
+async function makeEVMTransactionRecord(hash: string, overrides: Partial<TransactionRecord> = {}): Promise<TransactionRecord> {
   const now = new Date();
-  return createTransactionRecord({
+  return await createTransactionRecord({
     hash,
     type: "swap",
     asset: "MEME",
@@ -84,9 +84,9 @@ function makeEVMTransactionRecord(hash: string, overrides: Partial<TransactionRe
   });
 }
 
-function makeStellarTransactionRecord(hash: string, overrides: Partial<TransactionRecord> = {}): TransactionRecord {
+async function makeStellarTransactionRecord(hash: string, overrides: Partial<TransactionRecord> = {}): Promise<TransactionRecord> {
   const now = new Date();
-  return createTransactionRecord({
+  return await createTransactionRecord({
     hash,
     type: "swap",
     asset: "MEME",
@@ -120,9 +120,9 @@ function makeStellarTransactionRecord(hash: string, overrides: Partial<Transacti
 
 // ── Cleanup ────────────────────────────────────────────────────────────────
 
-function cleanRecords(...hashes: string[]) {
+async function cleanRecords(...hashes: string[]) {
   for (const h of hashes) {
-    try { removeTransactionRecordByHash(h); } catch { /* best-effort */ }
+    try { await removeTransactionRecordByHash(h); } catch { /* best-effort */ }
   }
 }
 
@@ -136,7 +136,7 @@ async function runApprovalFlowFixtures() {
   {
     const hash = "0x0000000000000000000000000000000000000000000000000000000000000001";
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
-    makeEVMTransactionRecord(hash);
+    await makeEVMTransactionRecord(hash);
 
     try {
       const rejected = await recordUserRejection(hash, {
@@ -150,7 +150,7 @@ async function runApprovalFlowFixtures() {
       assert(rejected.failureReason === "User rejected in wallet.", "recordUserRejection must set failureReason");
       assert(isImmutableTerminal("user_rejected"), "user_rejected must be an immutable terminal state");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -159,7 +159,7 @@ async function runApprovalFlowFixtures() {
   {
     const hash = "0000000000000000000000000000000000000000000000000000000000000001";
     const wallet = "GDXHOKE7W6FZ6N5K4J7H3E5F2G8A9B1C2D4E5F6G7H8I9J0K1L2M3N4O5P6Q";
-    makeStellarTransactionRecord(hash);
+    await makeStellarTransactionRecord(hash);
 
     try {
       const rejected = await recordUserRejection(hash, {
@@ -171,7 +171,7 @@ async function runApprovalFlowFixtures() {
       assert(rejected.failureReason === "User rejected in wallet.", "Stellar recordUserRejection must set failureReason");
       assert(isImmutableTerminal("user_rejected"), "Stellar user_rejected must be a terminal state");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -180,7 +180,7 @@ async function runApprovalFlowFixtures() {
   {
     const hash = "0x0000000000000000000000000000000000000000000000000000000000000002";
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
-    makeEVMTransactionRecord(hash);
+    await makeEVMTransactionRecord(hash);
 
     try {
       const rejected = await recordUserRejection(hash, {
@@ -190,10 +190,10 @@ async function runApprovalFlowFixtures() {
       });
       assert(rejected.lifecycleStatus === "user_rejected", "Frontend rejection must set lifecycleStatus to user_rejected");
       assert(rejected.failureReason === "User rejected in the frontend UI.", "Frontend rejection must set frontend-specific reason");
-      const events = listTransactionLifecycleEvents(hash);
+      const events = await listTransactionLifecycleEvents(hash);
       assert(events.some((e) => e.event === "user_rejected"), "Frontend rejection must append a user_rejected lifecycle event");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -204,7 +204,7 @@ async function runApprovalFlowFixtures() {
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
     const wrongWallet = "0xffffffffffffffffffffffffffffffffffffffff";
     const idempotencyKey = `idem_${hash}`;
-    makeEVMTransactionRecord(hash);
+    await makeEVMTransactionRecord(hash);
 
     try {
       const result = await validateApproval(
@@ -222,7 +222,7 @@ async function runApprovalFlowFixtures() {
       assert(result.blockedReason?.includes(wrongWallet), "Wallet mismatch must mention the wrong wallet address");
       assert(result.blockedReason?.includes(wallet), "Wallet mismatch must mention the expected wallet address");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -232,7 +232,7 @@ async function runApprovalFlowFixtures() {
     const hash = "0x0000000000000000000000000000000000000000000000000000000000000004";
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
     const idempotencyKey = `idem_${hash}`;
-    makeEVMTransactionRecord(hash);
+    await makeEVMTransactionRecord(hash);
 
     try {
       const result = await validateApproval(
@@ -250,7 +250,7 @@ async function runApprovalFlowFixtures() {
       assert(result.blockedReason?.includes("arbitrum"), "Network mismatch must mention connected network");
       assert(result.blockedReason?.includes("base"), "Network mismatch must mention expected network");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -260,7 +260,7 @@ async function runApprovalFlowFixtures() {
     const hash = "0000000000000000000000000000000000000000000000000000000000000002";
     const wallet = "GDXHOKE7W6FZ6N5K4J7H3E5F2G8A9B1C2D4E5F6G7H8I9J0K1L2M3N4O5P6Q";
     const idempotencyKey = `idem_stellar_${hash}`;
-    makeStellarTransactionRecord(hash);
+    await makeStellarTransactionRecord(hash);
 
     try {
       const result = await validateApproval(
@@ -277,7 +277,7 @@ async function runApprovalFlowFixtures() {
       }, "Stellar network mismatch");
       assert(result.blockedReason?.toLowerCase().includes("stellar-pubnet"), "Stellar network mismatch must mention connected network");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -289,7 +289,7 @@ async function runApprovalFlowFixtures() {
     const idempotencyKey = `idem_${hash}`;
     // Create a record that is 15 minutes old (TTL is 10 min)
     const fifteenMinAgo = new Date(Date.now() - 15 * 60_000).toISOString();
-    makeEVMTransactionRecord(hash, { createdAt: fifteenMinAgo });
+    await makeEVMTransactionRecord(hash, { createdAt: fifteenMinAgo });
 
     try {
       const result = await validateApproval(
@@ -307,11 +307,11 @@ async function runApprovalFlowFixtures() {
       assert(result.blockedReason?.toLowerCase().includes("expired"), "Expired plan must mention expiration");
       
       // Verify the record was marked as expired in storage
-      const record = getTransactionRecord(hash);
+      const record = await getTransactionRecord(hash);
       assert(record?.lifecycleStatus === "expired", "Expired plan must update lifecycle to expired");
       assert(record?.terminalAt !== undefined, "Expired plan must set terminalAt");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -321,7 +321,7 @@ async function runApprovalFlowFixtures() {
     const hash = "0x0000000000000000000000000000000000000000000000000000000000000006";
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
     const idempotencyKey = `idem_${hash}`;
-    makeEVMTransactionRecord(hash, { decisionAction: "avoid" });
+    await makeEVMTransactionRecord(hash, { decisionAction: "avoid" });
 
     try {
       const result = await validateApproval(
@@ -338,7 +338,7 @@ async function runApprovalFlowFixtures() {
       }, "Unsafe action (avoid)");
       assert(result.blockedReason?.toLowerCase().includes("avoid"), "Unsafe action must mention 'avoid'");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -348,7 +348,7 @@ async function runApprovalFlowFixtures() {
     const hash = "0x0000000000000000000000000000000000000000000000000000000000000007";
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
     const idempotencyKey = `idem_${hash}`;
-    makeEVMTransactionRecord(hash, { decisionAction: "manual_review" });
+    await makeEVMTransactionRecord(hash, { decisionAction: "manual_review" });
 
     try {
       const result = await validateApproval(
@@ -365,7 +365,7 @@ async function runApprovalFlowFixtures() {
       }, "Unsafe action (manual_review)");
       assert(result.blockedReason?.toLowerCase().includes("manual_review"), "Unsafe action must mention 'manual_review'");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -375,7 +375,7 @@ async function runApprovalFlowFixtures() {
     const hash = "0x0000000000000000000000000000000000000000000000000000000000000008";
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
     const idempotencyKey = `idem_${hash}`;
-    makeEVMTransactionRecord(hash, { decisionAction: "no_action" });
+    await makeEVMTransactionRecord(hash, { decisionAction: "no_action" });
 
     try {
       const result = await validateApproval(
@@ -392,7 +392,7 @@ async function runApprovalFlowFixtures() {
       }, "Unsafe action (no_action)");
       assert(result.blockedReason?.toLowerCase().includes("no_action"), "Unsafe action must mention 'no_action'");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -402,7 +402,7 @@ async function runApprovalFlowFixtures() {
     const hash = "0x0000000000000000000000000000000000000000000000000000000000000009";
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
     const idempotencyKey = `idem_${hash}`;
-    makeEVMTransactionRecord(hash);
+    await makeEVMTransactionRecord(hash);
 
     try {
       const result = await validateApproval(
@@ -419,7 +419,7 @@ async function runApprovalFlowFixtures() {
       }, "Missing connected wallet");
       assert(result.blockedReason?.toLowerCase().includes("connected wallet address is required"), "Missing wallet must mention requirement");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -429,7 +429,7 @@ async function runApprovalFlowFixtures() {
     const hash = "0x000000000000000000000000000000000000000000000000000000000000000a";
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
     const idempotencyKey = `idem_${hash}`;
-    makeEVMTransactionRecord(hash);
+    await makeEVMTransactionRecord(hash);
 
     try {
       const result = await validateApproval(
@@ -446,7 +446,7 @@ async function runApprovalFlowFixtures() {
       }, "Missing connected network");
       assert(result.blockedReason?.toLowerCase().includes("connected network is required"), "Missing network must mention requirement");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -475,7 +475,7 @@ async function runApprovalFlowFixtures() {
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
     const idempotencyKey = `idem_${hash}`;
     // Create a record that's already confirmed (terminal)
-    makeEVMTransactionRecord(hash, { lifecycleStatus: "confirmed", status: "confirmed", terminalAt: new Date().toISOString() });
+    await makeEVMTransactionRecord(hash, { lifecycleStatus: "confirmed", status: "confirmed", terminalAt: new Date().toISOString() });
 
     try {
       const result = await validateApproval(
@@ -492,7 +492,7 @@ async function runApprovalFlowFixtures() {
       }, "Terminal state cannot be re-approved");
       assert(result.blockedReason?.toLowerCase().includes("terminal state"), "Terminal block must mention 'terminal state'");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -503,7 +503,7 @@ async function runApprovalFlowFixtures() {
     const wallet = "GDXHOKE7W6FZ6N5K4J7H3E5F2G8A9B1C2D4E5F6G7H8I9J0K1L2M3N4O5P6Q";
     const wrongWallet = "GAXHOKE7W6FZ6N5K4J7H3E5F2G8A9B1C2D4E5F6G7H8I9J0K1L2M3N4O5P6R";
     const idempotencyKey = `idem_stellar_${hash}`;
-    makeStellarTransactionRecord(hash);
+    await makeStellarTransactionRecord(hash);
 
     try {
       const result = await validateApproval(
@@ -520,7 +520,7 @@ async function runApprovalFlowFixtures() {
       }, "Stellar wallet mismatch");
       assert(result.blockedReason?.toLowerCase().includes(wrongWallet.toLowerCase().slice(0, 8)), "Stellar wallet mismatch must mention wrong wallet");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -532,7 +532,7 @@ async function runApprovalFlowFixtures() {
     const idempotencyKey = `idem_${hash}`;
     // Create a swap-action record WITHOUT calldata (metadata-only)
     // makeEVMTransactionRecord defaults to no calldata, which triggers the guard
-    makeEVMTransactionRecord(hash, { decisionAction: "swap" });
+    await makeEVMTransactionRecord(hash, { decisionAction: "swap" });
 
     try {
       const result = await validateApproval(
@@ -550,7 +550,7 @@ async function runApprovalFlowFixtures() {
       assert(result.blockedReason?.toLowerCase().includes("metadata-only"), "Metadata-only swap must mention 'metadata-only'");
       assert(result.blockedReason?.toLowerCase().includes("swap"), "Metadata-only swap must mention 'swap' action");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -561,7 +561,7 @@ async function runApprovalFlowFixtures() {
     const wallet = "GDXHOKE7W6FZ6N5K4J7H3E5F2G8A9B1C2D4E5F6G7H8I9J0K1L2M3N4O5P6Q";
     const idempotencyKey = `idem_stellar_${hash}`;
     // Create a Stellar swap-action record WITHOUT XDR (metadata-only)
-    makeStellarTransactionRecord(hash, { decisionAction: "swap" });
+    await makeStellarTransactionRecord(hash, { decisionAction: "swap" });
 
     try {
       const result = await validateApproval(
@@ -578,7 +578,7 @@ async function runApprovalFlowFixtures() {
       }, "Metadata-only Stellar swap blocked");
       assert(result.blockedReason?.toLowerCase().includes("metadata-only"), "Metadata-only Stellar swap must mention 'metadata-only'");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 
@@ -588,7 +588,7 @@ async function runApprovalFlowFixtures() {
     const hash = "0x000000000000000000000000000000000000000000000000000000000000000d";
     const wallet = "0xabc123def456abc123def456abc123def456abc1";
     const idempotencyKey = `idem_${hash}`;
-    makeEVMTransactionRecord(hash, { decisionAction: "reduce_exposure" });
+    await makeEVMTransactionRecord(hash, { decisionAction: "reduce_exposure" });
 
     try {
       const result = await validateApproval(
@@ -605,7 +605,7 @@ async function runApprovalFlowFixtures() {
       }, "Metadata-only reduce_exposure blocked");
       assert(result.blockedReason?.toLowerCase().includes("metadata-only"), "Metadata-only reduce_exposure must mention metadata-only");
     } finally {
-      cleanRecords(hash);
+      await cleanRecords(hash);
     }
   }
 

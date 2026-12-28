@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
   const seenIdentities = new Set<string>();
 
   const { listWatchlistEntries } = require("@/server/storage");
-  const existingEntries = listWatchlistEntries(wallet);
+  const existingEntries = await listWatchlistEntries(wallet);
   const existingIdentities = new Set(existingEntries.map((e: any) => e.identityKey));
 
   for (let i = 0; i < entries.length; i++) {
@@ -141,7 +141,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const { appliedCount } = addWatchlistEntriesBulk(toAdd);
+  const { appliedCount } = await addWatchlistEntriesBulk(toAdd);
   return NextResponse.json({ success: true, appliedCount, result });
 
 }

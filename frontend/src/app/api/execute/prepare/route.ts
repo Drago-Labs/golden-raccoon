@@ -392,7 +392,7 @@ export async function POST(request: Request) {
     rawPayload,
   };
 
-  const prepared = prepareTransaction(prepareInput);
+  const prepared = await prepareTransaction(prepareInput);
 
   return withCacheHeaders(NextResponse.json({
     ...preview,

@@ -11,7 +11,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const { id } = await params;
-  const record = getAgentRunRecord(id);
+  const record = await getAgentRunRecord(id);
 
   if (!record) {
     return NextResponse.json({ error: "agent_run_not_found" }, { status: 404 });

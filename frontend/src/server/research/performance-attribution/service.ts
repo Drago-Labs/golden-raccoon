@@ -26,7 +26,7 @@ export type AttributionDeps = {
 const production: AttributionDeps = {
   readHistory: async ({ walletAddress, cursor, limit }) => {
     const { listTransactionRecordsPaginated } = await import("@/server/storage");
-    const page = listTransactionRecordsPaginated(walletAddress, { cursor, limit });
+    const page = await listTransactionRecordsPaginated(walletAddress, { cursor, limit });
     return { items: page.items as unknown as Array<Record<string, unknown>>, nextCursor: page.nextCursor ?? null };
   },
   readLivePortfolio: async (walletAddress, network) => {

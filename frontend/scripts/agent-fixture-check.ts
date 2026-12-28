@@ -872,7 +872,7 @@ async function runExecutionChecks() {
   const duplicateConfirmJson = await duplicateConfirmResponse.json();
   assert(duplicateConfirmJson.pendingVerification === true, "Re-confirming an externally-broadcast hash must report pendingVerification until on-chain verification succeeds.");
 
-  const runRecord = createAgentRunRecord({
+  const runRecord = await createAgentRunRecord({
     walletAddress: "0x1111111111111111111111111111111111111111",
     mode: "token_scan",
     inputSnapshot: { symbol: "MEME", chain: "base" },
@@ -1099,7 +1099,7 @@ async function runReadinessChecks() {
   assert(log.agent === "onchain" && log.sourceCount > 0, "Structured logging must include agent and source count.");
   assert(!redactSecrets("Bearer sk-abc123456789012345 api_key=secret").includes("abc123456789012345"), "Secret sanitizer must redact bearer/API key values.");
 
-  const metrics = getResultMetrics([blueChipLikeResult(), unavailableAgentResult("news")]);
+  const metrics = await getResultMetrics([blueChipLikeResult(), unavailableAgentResult("news")]);
   assert(metrics.providerFailureRate > 0 && metrics.agentSuccessRate > 0, "Metrics must expose provider failure and success rates.");
   assert(evaluateAlertThresholds({ providerFailureRate: 50, manualReviewRate: 10 }).providerFailureSpike === true, "Alert threshold must flag provider failure spikes.");
 
@@ -1167,12 +1167,12 @@ async function runTransactionLifecycleChecks() {
   assert(evmSubmitted.transaction.explorerUrl?.includes("tx"), "EVM submit must attach an explorer URL.");
   assert(evmSubmitted.result.idempotent === false, "Fresh EVM submit must not be flagged as idempotent.");
   assert(evmSubmitted.transaction.submittedAt !== undefined, "EVM submit must record a submittedAt timestamp.");
-  const evmEvents = listTransactionLifecycleEvents(evmSubmitted.transaction.hash);
+  const evmEvents = await listTransactionLifecycleEvents(evmSubmitted.transaction.hash);
   assert(evmEvents.some((event) => event.event === "prepared") && evmEvents.some((event) => event.event === "submitted"), "EVM submit must append prepared and submitted lifecycle events.");
 
   const evmPoll = await pollTransaction(evmSubmitted.transaction.hash);
   assert(evmPoll.transaction.lifecycleStatus === "confirmed" && evmPoll.terminalReached === true, "EVM poll-to-confirmed must mark the transaction confirmed.");
-  assert(listTransactionLifecycleEvents(evmPoll.transaction.hash).some((event) => event.event === "confirmed"), "EVM poll-to-confirmed must append a confirmed event.");
+  assert((await listTransactionLifecycleEvents(evmPoll.transaction.hash)).some((event) => event.event === "confirmed"), "EVM poll-to-confirmed must append a confirmed event.");
   assert(evmPoll.transaction.terminalAt !== undefined, "EVM confirmed transactions must record a terminalAt timestamp.");
 
   assert(isImmutableTerminal("confirmed"), "Confirmed lifecycle must be considered immutable terminal.");
@@ -1206,7 +1206,7 @@ async function runTransactionLifecycleChecks() {
     signedPayload: evmHash,
   });
   assert(evmDuplicateHash.outcome === "ignored_duplicate" && evmDuplicateHash.result.reuseReason === "duplicate_hash", "Duplicate EVM submit with same hash and different key must reject without overwriting.");
-  assert(listTransactionLifecycleEvents(evmHash).some((event) => event.event === "duplicate_rejected"), "Duplicate hash submit must append a duplicate_rejected lifecycle event.");
+  assert((await listTransactionLifecycleEvents(evmHash)).some((event) => event.event === "duplicate_rejected"), "Duplicate hash submit must append a duplicate_rejected lifecycle event.");
 
   configureEvmSimulator("evm", "GOAT Network", { submitOutcome: "submitted", pollOutcome: "failed" });
   const evmFailedHash = `0x${"2".repeat(64)}`;
@@ -1289,7 +1289,7 @@ async function runTransactionLifecycleChecks() {
   assert(evmRejected.outcome === "terminally_recorded", "EVM rejected submit must be persisted as a terminally_recorded submission_failed.");
   assert(evmRejected.transaction.lifecycleStatus === "failed", "EVM rejected submit must persist the failed lifecycle, not leave the record at prepared.");
   assert(evmRejected.transaction.failureReason?.includes("rejected") ?? false, "EVM rejected submit must record the rejected reason on the failed record.");
-  assert(listTransactionLifecycleEvents(evmRejected.transaction.hash).some((event) => event.event === "submission_failed"), "EVM rejected submit must append a submission_failed lifecycle event.");
+  assert((await listTransactionLifecycleEvents(evmRejected.transaction.hash)).some((event) => event.event === "submission_failed"), "EVM rejected submit must append a submission_failed lifecycle event.");
   configureEvmSimulator("evm", "GOAT Network", { submitOutcome: "submitted", pollOutcome: "confirmed" });
 
   configureEvmSimulator("evm", "GOAT Network", { submitOutcome: "submitted", pollOutcome: "confirmed" });
@@ -1372,7 +1372,7 @@ async function runTransactionLifecycleChecks() {
   assert(stellarRejected.outcome === "terminally_recorded", "Stellar rejected submit must be persisted as a terminally_recorded submission_failed.");
   assert(stellarRejected.transaction.lifecycleStatus === "failed", "Stellar rejected submit must persist the failed lifecycle, not leave the record at prepared.");
   assert(stellarRejected.transaction.failureReason?.includes("rejected") ?? false, "Stellar rejected submit must record the rejected reason on the failed record.");
-  assert(listTransactionLifecycleEvents(stellarRejected.transaction.hash).some((event) => event.event === "submission_failed"), "Stellar rejected submit must append a submission_failed lifecycle event.");
+  assert((await listTransactionLifecycleEvents(stellarRejected.transaction.hash)).some((event) => event.event === "submission_failed"), "Stellar rejected submit must append a submission_failed lifecycle event.");
 
   configureStellarSimulator("stellar", "stellar-testnet", { submitOutcome: "submitted", pollOutcome: "confirmed" });
   clearStellarSimulator();
@@ -1409,8 +1409,8 @@ async function runTransactionLifecycleChecks() {
   assert(submissionFailed.transaction.lifecycleStatus === "failed", "Submission rejection must persist the failed lifecycle, not leave the record at prepared.");
   assert(submissionFailed.result.status === "failed", "Submission report must surface failed status to callers.");
   assert(Boolean(submissionFailed.transaction.failureReason), "Failed submission must record a failureReason tied to the RPC rejection.");
-  assert(listTransactionLifecycleEvents(submissionFailed.transaction.hash).some((event) => event.event === "submission_failed"), "Failed submissions must append a submission_failed lifecycle event.");
-  assert(listTransactionLifecycleEvents(submissionFailed.transaction.hash).some((event) => event.event === "prepared"), "Failed submissions must still retain the prepared lifecycle event for audit.");
+  assert((await listTransactionLifecycleEvents(submissionFailed.transaction.hash)).some((event) => event.event === "submission_failed"), "Failed submissions must append a submission_failed lifecycle event.");
+  assert((await listTransactionLifecycleEvents(submissionFailed.transaction.hash)).some((event) => event.event === "prepared"), "Failed submissions must still retain the prepared lifecycle event for audit.");
   configureEvmSimulator("evm", "GOAT Network", { submitOutcome: "submitted", pollOutcome: "confirmed" });
 
   // ---- user_rejected is a real lifecycle path, not an orphan event ----
@@ -1431,14 +1431,14 @@ async function runTransactionLifecycleChecks() {
   assert(userRejected.lifecycleStatus === "user_rejected", "recordUserRejection must mark the transaction as user_rejected.");
   assert(isImmutableTerminal(userRejected.lifecycleStatus as TransactionLifecycleStatus), "user_rejected must be flagged as immutable terminal.");
   assert(Boolean(userRejected.failureReason), "user_rejected must record a human-readable failureReason.");
-  assert(listTransactionLifecycleEvents(userRejectedHash).some((event) => event.event === "user_rejected"), "user_rejected transactions must append a user_rejected lifecycle event.");
+  assert((await listTransactionLifecycleEvents(userRejectedHash)).some((event) => event.event === "user_rejected"), "user_rejected transactions must append a user_rejected lifecycle event.");
 
   // Re-rejecting an already terminal transaction is a no-op
   const reRejected = await recordUserRejection(userRejectedHash, { walletAddress: "0xabc" });
   assert(reRejected.lifecycleStatus === "user_rejected", "Re-rejecting a terminal user_rejected transaction must remain terminal.");
 
   // ---- prepareTransaction is idempotent across repeated POSTs with the same key ----
-  const prepared = prepareTransaction({
+  const prepared = await prepareTransaction({
     chainFamily: "evm",
     network: "GOAT Network",
     walletAddress: "0xabc",
@@ -1449,7 +1449,7 @@ async function runTransactionLifecycleChecks() {
   });
   assert(!prepared.idempotent && prepared.created === true, "First prepare must create a new prepared record.");
 
-  const preparedAgain = prepareTransaction({
+  const preparedAgain = await prepareTransaction({
     chainFamily: "evm",
     network: "GOAT Network",
     walletAddress: "0xabc",
@@ -1461,7 +1461,7 @@ async function runTransactionLifecycleChecks() {
   assert(preparedAgain.idempotent && preparedAgain.created === false, "Second prepare with the same idempotency key must be idempotent.");
   assert(preparedAgain.transaction.hash === prepared.transaction.hash, "Idempotent prepare must return the same transaction record.");
   assert(prepared.transaction.lifecycleStatus === "prepared", "Prepare must persist the prepared lifecycle.");
-  assert(listTransactionLifecycleEvents(prepared.transaction.hash).some((event) => event.event === "prepared"), "Prepared transactions must append a prepared lifecycle event.");
+  assert((await listTransactionLifecycleEvents(prepared.transaction.hash)).some((event) => event.event === "prepared"), "Prepared transactions must append a prepared lifecycle event.");
 
   const prepareResponse = await prepareExecution(
     new Request("http://localhost/api/execute/prepare", {
@@ -1516,7 +1516,7 @@ async function runTransactionLifecycleChecks() {
 
   // ---- reject API persists user_rejected terminal state ----
   const rejectHash = `0x${"a".repeat(63)}1`;
-  const rejectCreated = createTransactionRecord({
+  const rejectCreated = await createTransactionRecord({
     hash: rejectHash,
     type: "approval",
     asset: "MEME",
@@ -1544,7 +1544,7 @@ async function runTransactionLifecycleChecks() {
   assert(rejectResponse.status === 200, "Reject API must record user_rejected for known hashes.");
   const rejectJson = await rejectResponse.json();
   assert(rejectJson.status === "user_rejected", "Reject API must expose user_rejected status.");
-  assert(getTransactionRecord(rejectHash)?.lifecycleStatus === "user_rejected", "Reject API must persist user_rejected terminal state in storage.");
+  assert((await getTransactionRecord(rejectHash))?.lifecycleStatus === "user_rejected", "Reject API must persist user_rejected terminal state in storage.");
 
   const unknownRejectResponse = await rejectExecution(
     new Request("http://localhost/api/execute/reject", {
@@ -1596,8 +1596,8 @@ async function runTransactionLifecycleChecks() {
   clearEvmSimulator();
 
   // Append a manual user_rejected event and ensure new hash is flagged
-  appendLifecycleEventByName(`0x${"f".repeat(64)}`, "user_rejected", { reason: "User clicked reject in wallet." });
-  assert(listTransactionLifecycleEvents(`0x${"f".repeat(64)}`).some((event) => event.event === "user_rejected"), "Lifecycle event store must keep manual user_rejected events.");
+  await appendLifecycleEventByName(`0x${"f".repeat(64)}`, "user_rejected", { reason: "User clicked reject in wallet." });
+  assert((await listTransactionLifecycleEvents(`0x${"f".repeat(64)}`)).some((event) => event.event === "user_rejected"), "Lifecycle event store must keep manual user_rejected events.");
 
   // ---- EVM signed-payload submit exercises real payload path, not pre-hash shortcut ----
   const evmSignedPayload = `0x${"f".repeat(300)}`;
@@ -1615,7 +1615,7 @@ async function runTransactionLifecycleChecks() {
   assert(evmSignedResult.outcome === "submitted", "EVM signed-payload submit must produce a submitted lifecycle.");
   assert(evmSignedResult.transaction.lifecycleStatus === "submitted", "EVM signed-payload submit must reach submitted status.");
   const evmSignedHash = evmSignedResult.transaction.hash;
-  assert(listTransactionLifecycleEvents(evmSignedHash).some((event) => event.event === "prepared"), "EVM signed-payload submit must append a prepared lifecycle event.");
+  assert((await listTransactionLifecycleEvents(evmSignedHash)).some((event) => event.event === "prepared"), "EVM signed-payload submit must append a prepared lifecycle event.");
   const evmSignedPoll = await pollTransaction(evmSignedHash);
   assert(evmSignedPoll.transaction.lifecycleStatus === "confirmed", "EVM signed-payload transaction must confirm via poll.");
   configureEvmSimulator("evm", "GOAT Network", { submitOutcome: "submitted", pollOutcome: "confirmed" });
@@ -1659,7 +1659,7 @@ async function runTransactionLifecycleChecks() {
   const stellarRejectedLifecycle = await recordUserRejection(stellarRejectedHash, { walletAddress: stellarRejectedWallet, reason: "User clicked reject in Stellar wallet." });
   assert(stellarRejectedLifecycle.lifecycleStatus === "user_rejected", "Stellar recordUserRejection must mark the transaction as user_rejected.");
   assert(isImmutableTerminal(stellarRejectedLifecycle.lifecycleStatus as TransactionLifecycleStatus), "Stellar user_rejected must be flagged as immutable terminal.");
-  assert(listTransactionLifecycleEvents(stellarRejectedHash).some((event) => event.event === "user_rejected"), "Stellar user_rejected transactions must append a user_rejected lifecycle event.");
+  assert((await listTransactionLifecycleEvents(stellarRejectedHash)).some((event) => event.event === "user_rejected"), "Stellar user_rejected transactions must append a user_rejected lifecycle event.");
 
   const stellarRejectApi = await rejectExecution(
     new Request("http://localhost/api/execute/reject", {
@@ -1677,12 +1677,12 @@ async function runTransactionLifecycleChecks() {
   assert(stellarRejectApi.status === 200, "Reject API must accept Stellar user_rejected for known hashes.");
   const stellarRejectJson = await stellarRejectApi.json();
   assert(stellarRejectJson.status === "user_rejected", "Reject API response must surface user_rejected for Stellar hashes.");
-  assert(getTransactionRecord(stellarRejectedHash)?.lifecycleStatus === "user_rejected", "Reject API must persist user_rejected terminal state for Stellar hashes in storage.");
+  assert((await getTransactionRecord(stellarRejectedHash))?.lifecycleStatus === "user_rejected", "Reject API must persist user_rejected terminal state for Stellar hashes in storage.");
   clearStellarSimulator();
 
-  const txMissing = (() => {
+  const txMissing = await (async () => {
     try {
-      const recorded = getTransactionRecord(`0x${"9".repeat(64)}`);
+      const recorded = await getTransactionRecord(`0x${"9".repeat(64)}`);
       return recorded;
     } catch {
       return undefined;
@@ -1802,11 +1802,11 @@ async function runTransactionLifecycleChecks() {
   assert(historyJson.items.every((record) => typeof record.explorerUrl === "string"), "History records must include an explorer URL.");
 
   // Storage invariants
-  const lookupByHash = getTransactionRecord(evmSubmitted.transaction.hash);
+  const lookupByHash = await getTransactionRecord(evmSubmitted.transaction.hash);
   assert(lookupByHash?.hash === evmSubmitted.transaction.hash, "Storage must retrieve transaction records by hash.");
-  const lookupByKey = getTransactionRecordByIdempotencyKey("0xabc", "idem_evm_success");
+  const lookupByKey = await getTransactionRecordByIdempotencyKey("0xabc", "idem_evm_success");
   assert(lookupByKey?.idempotencyKey === "idem_evm_success", "Storage must look up records by idempotency key.");
-  assert(updateTransactionRecord(evmSubmitted.transaction.hash, { valueUsd: 999 })?.valueUsd === 999, "Update should mutate tracking fields without touching status.");
+  assert((await updateTransactionRecord(evmSubmitted.transaction.hash, { valueUsd: 999 }))?.valueUsd === 999, "Update should mutate tracking fields without touching status.");
 
   clearEvmSimulator();
 }
